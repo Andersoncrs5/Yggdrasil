@@ -1,19 +1,16 @@
 # =====================================================================================
-#  Perfil local — infraestrutura do Ops/docker (docker compose) rodando na máquina
+#  Perfil local — API rodando na sua máquina (IDE / mvnw spring-boot:run)
+#  contra a infraestrutura do Ops/docker/docker-compose.yml
 # =====================================================================================
-
 spring:
   datasource:
-    # YugabyteDB (YSQL) escuta na porta 5433; o driver do PostgreSQL funciona igual
     url: jdbc:postgresql://localhost:5433/chat
     username: yugabyte
     password: yugabyte
-
   data:
     redis:
-      host: localhost                   # Redis no dev rápido ou Dragonfly do compose: mesmo protocolo
+      host: localhost
       port: 6379
-
   kafka:
     bootstrap-servers: localhost:9092
 
@@ -28,7 +25,7 @@ management:
     tracing:
       export:
         otlp:
-          endpoint: http://localhost:4318/v1/traces     # grafana/otel-lgtm (OTLP HTTP)
+          endpoint: http://localhost:4318/v1/traces
   otlp:
     metrics:
       export:
@@ -44,18 +41,23 @@ springdoc:
 logging:
   structured:
     format:
-      console:                          # vazio = log em texto legível no terminal local
+      console: # vazio = texto legível no terminal (sobrescreve o "ecs" do application.yml)
   level:
     br.com.anderson.chat: DEBUG
-    org.jooq.tools.LoggerListener: DEBUG   # mostra o SQL gerado pelo jOOQ
+    org.jooq.tools.LoggerListener: DEBUG
 
 chat:
   security:
     webauthn:
       rp-id: localhost
-      allowed-origins: http://localhost:5173, http://localhost:8080
+      allowed-origins:
+        - http://localhost:5173
+        - http://localhost:8080
   storage:
     s3:
-      bucket: chat-media
+      endpoint: http://localhost:9010 # RustFS (porta da API S3 exposta no host)
       region: us-east-1
-      endpoint: http://localhost:4566   # LocalStack
+      bucket: chat-media
+      access-key: rustfsadmin
+      secret-key: rustfsadmin
+      path-style-access: true # http://host/bucket/chave (obrigatório fora da AWS)

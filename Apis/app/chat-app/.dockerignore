@@ -1,0 +1,9 @@
+target/
+docs/
+.idea/
+.vscode/
+*.iml
+.git/
+.gitignore
+Dockerfile
+.dockerignore

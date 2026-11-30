@@ -1,0 +1,147 @@
+// =====================================================================================
+//  Grafana Alloy — coletor único da stack local
+//
+//  API (OTLP)  ──► Alloy ──► VictoriaMetrics (métricas)
+//                       ├──► Tempo           (traces)
+//                       └──► Loki            (logs)
+//  Exporters (Yugabyte, Dragonfly, Kafka) ──► VictoriaMetrics
+//  Logs dos containers (docker.sock)       ──► Loki
+// =====================================================================================
+
+// -------------------------------------------------------------------------------------
+// Destinos
+// -------------------------------------------------------------------------------------
+prometheus.remote_write "victoriametrics" {
+  endpoint {
+    url = "http://victoriametrics:8428/api/v1/write"
+  }
+}
+
+loki.write "default" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
+
+otelcol.exporter.otlp "tempo" {
+  client {
+    endpoint = "tempo:4317"
+    tls {
+      insecure = true
+    }
+  }
+}
+
+// -------------------------------------------------------------------------------------
+// OTLP vindo da API (Spring Boot: Micrometer + OpenTelemetry)
+// -------------------------------------------------------------------------------------
+otelcol.receiver.otlp "default" {
+  grpc {
+    endpoint = "0.0.0.0:4317"
+  }
+  http {
+    endpoint = "0.0.0.0:4318"
+  }
+  output {
+    metrics = [otelcol.processor.batch.default.input]
+    traces  = [otelcol.processor.batch.default.input]
+    logs    = [otelcol.processor.batch.default.input]
+  }
+}
+
+otelcol.processor.batch "default" {
+  output {
+    metrics = [otelcol.exporter.prometheus.default.input]
+    traces  = [otelcol.exporter.otlp.tempo.input]
+    logs    = [otelcol.exporter.loki.default.input]
+  }
+}
+
+otelcol.exporter.prometheus "default" {
+  forward_to = [prometheus.remote_write.victoriametrics.receiver]
+}
+
+otelcol.exporter.loki "default" {
+  forward_to = [loki.write.default.receiver]
+}
+
+// -------------------------------------------------------------------------------------
+// YugabyteDB — métricas nativas do master e do tserver
+// -------------------------------------------------------------------------------------
+prometheus.scrape "yugabyte" {
+  targets = [
+    {"__address__" = "yugabyte:7000", "__metrics_path__" = "/prometheus-metrics", "service" = "yb-master"},
+    {"__address__" = "yugabyte:9000", "__metrics_path__" = "/prometheus-metrics", "service" = "yb-tserver"},
+  ]
+  scrape_interval = "15s"
+  forward_to      = [prometheus.remote_write.victoriametrics.receiver]
+}
+
+// YSQL visto como PostgreSQL (conexões, transações, tamanho do banco...)
+prometheus.exporter.postgres "yugabyte" {
+  data_source_names = [
+    string.format("postgresql://%s:%s@yugabyte:5433/%s?sslmode=disable",
+      sys.env("DB_USER"), sys.env("DB_PASSWORD"), sys.env("DB_NAME")),
+  ]
+}
+
+prometheus.scrape "postgres" {
+  targets         = prometheus.exporter.postgres.yugabyte.targets
+  scrape_interval = "15s"
+  forward_to      = [prometheus.remote_write.victoriametrics.receiver]
+}
+
+// -------------------------------------------------------------------------------------
+// Dragonfly (protocolo Redis)
+// -------------------------------------------------------------------------------------
+prometheus.exporter.redis "dragonfly" {
+  redis_addr = "dragonfly:6379"
+}
+
+prometheus.scrape "redis" {
+  targets         = prometheus.exporter.redis.dragonfly.targets
+  scrape_interval = "15s"
+  forward_to      = [prometheus.remote_write.victoriametrics.receiver]
+}
+
+// -------------------------------------------------------------------------------------
+// Kafka (tópicos, partições e LAG dos consumidores)
+// -------------------------------------------------------------------------------------
+prometheus.exporter.kafka "default" {
+  kafka_uris = ["kafka:29092"]
+}
+
+prometheus.scrape "kafka" {
+  targets         = prometheus.exporter.kafka.default.targets
+  scrape_interval = "15s"
+  forward_to      = [prometheus.remote_write.victoriametrics.receiver]
+}
+
+// -------------------------------------------------------------------------------------
+// Logs de todos os containers do compose (inclui o JSON da API)
+// -------------------------------------------------------------------------------------
+discovery.docker "containers" {
+  host = "unix:///var/run/docker.sock"
+}
+
+discovery.relabel "containers" {
+  targets = discovery.docker.containers.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+}
+
+loki.source.docker "containers" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.docker.containers.targets
+  relabel_rules = discovery.relabel.containers.rules
+  forward_to    = [loki.write.default.receiver]
+}

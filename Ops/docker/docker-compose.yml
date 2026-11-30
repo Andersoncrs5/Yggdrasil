@@ -1,0 +1,274 @@
+name: ${COMPOSE_PROJECT_NAME}
+
+services:
+  # -----------------------------------------------------------------------------------
+  # Banco: YugabyteDB (YSQL na porta 5433)
+  # -----------------------------------------------------------------------------------
+  yugabyte:
+    image: ${YUGABYTE_IMAGE}
+    hostname: yugabyte
+    command: ["bin/yugabyted", "start", "--background=false"]
+    ports:
+      - "5433:5433" # YSQL (PostgreSQL)
+      - "7000:7000" # yb-master UI + /prometheus-metrics
+      - "9000:9000" # yb-tserver UI + /prometheus-metrics
+      - "15433:15433" # yugabyted UI
+    volumes:
+      - yugabyte-data:/root/var
+    healthcheck:
+      test: ["CMD", "postgres/bin/pg_isready", "-h", "yugabyte", "-p", "5433"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  # Cria o banco "chat" uma única vez (idempotente) e termina
+  yugabyte-init:
+    image: ${YUGABYTE_IMAGE}
+    depends_on:
+      yugabyte:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >
+        echo "SELECT 'CREATE DATABASE ${DB_NAME}'
+        WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = '${DB_NAME}')\gexec"
+        | bin/ysqlsh -h yugabyte -p 5433 -U ${DB_USER}
+    restart: "no"
+
+  # -----------------------------------------------------------------------------------
+  # Cache / pub-sub / rate limit: Dragonfly (protocolo Redis)
+  # -----------------------------------------------------------------------------------
+  dragonfly:
+    image: ${DRAGONFLY_IMAGE}
+    ulimits:
+      memlock: -1
+    ports:
+      - "6379:6379"
+    volumes:
+      - dragonfly-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -p 6379 ping | grep PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  # -----------------------------------------------------------------------------------
+  # Kafka (KRaft, nó único)
+  #   - containers usam kafka:29092
+  #   - a API rodando na sua máquina usa localhost:9092
+  # -----------------------------------------------------------------------------------
+  kafka:
+    image: ${KAFKA_IMAGE}
+    hostname: kafka
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:29092,EXTERNAL://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:29092,EXTERNAL://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+
+  kafka-ui:
+    image: ${KAFKA_UI_IMAGE}
+    depends_on:
+      - kafka
+    ports:
+      - "8085:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
+
+  # -----------------------------------------------------------------------------------
+  # Object storage: RustFS (compatível com S3, Apache 2.0)
+  #   - na rede do compose:  http://rustfs:9000
+  #   - na sua máquina:      http://localhost:9010 (API)  /  http://localhost:9011 (console)
+  #   (9000 no host já é do yb-tserver)
+  # -----------------------------------------------------------------------------------
+
+  # O RustFS roda como UID/GID 10001; o volume nomeado nasce como root
+  rustfs-perms:
+    image: ${BUSYBOX_IMAGE}
+    command: ["sh", "-c", "chown -R 10001:10001 /data"]
+    volumes:
+      - rustfs-data:/data
+    restart: "no"
+
+  rustfs:
+    image: ${RUSTFS_IMAGE}
+    hostname: rustfs
+    depends_on:
+      rustfs-perms:
+        condition: service_completed_successfully
+    ports:
+      - "9010:9000" # API S3
+      - "9011:9001" # console web
+    environment:
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: 0.0.0.0:9000
+      RUSTFS_CONSOLE_ADDRESS: 0.0.0.0:9001
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY}
+      RUSTFS_CORS_ALLOWED_ORIGINS: http://localhost:5173 # upload direto do front por URL pré-assinada
+    volumes:
+      - rustfs-data:/data
+
+  # Cria o bucket de mídia uma única vez (idempotente) e termina
+  rustfs-init:
+    image: ${AWS_CLI_IMAGE}
+    depends_on:
+      - rustfs
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
+      AWS_DEFAULT_REGION: ${S3_REGION}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        until aws --endpoint-url http://rustfs:9000 s3 ls > /dev/null 2>&1; do
+          echo "aguardando o RustFS..."
+          sleep 2
+        done
+        aws --endpoint-url http://rustfs:9000 s3api head-bucket --bucket ${S3_BUCKET} 2>/dev/null \
+          || aws --endpoint-url http://rustfs:9000 s3 mb s3://${S3_BUCKET}
+        echo "bucket ${S3_BUCKET} pronto"
+    restart: "no"
+
+  # -----------------------------------------------------------------------------------
+  # Observabilidade
+  # -----------------------------------------------------------------------------------
+
+  # Coletor: recebe OTLP da API, raspa exporters e coleta logs dos containers
+  alloy:
+    image: ${ALLOY_IMAGE}
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy/config.alloy
+    ports:
+      - "4317:4317" # OTLP gRPC
+      - "4318:4318" # OTLP HTTP (a API manda para cá)
+      - "12345:12345" # UI do Alloy (grafo dos componentes)
+    environment:
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - ../observability/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - alloy-data:/var/lib/alloy/data
+    depends_on:
+      - victoriametrics
+      - tempo
+      - loki
+
+  # Métricas (compatível com Prometheus: remote write + PromQL/MetricsQL)
+  victoriametrics:
+    image: ${VICTORIAMETRICS_IMAGE}
+    command:
+      - -storageDataPath=/storage
+      - -retentionPeriod=15d
+      - -httpListenAddr=:8428
+    ports:
+      - "8428:8428" # API + UI em /vmui
+    volumes:
+      - victoriametrics-data:/storage
+
+  # Traces
+  tempo:
+    image: ${TEMPO_IMAGE}
+    user: "0" # evita erro de permissão no volume em ambiente local
+    command: ["-config.file=/etc/tempo.yaml"]
+    ports:
+      - "3200:3200" # API consultada pelo Grafana
+    volumes:
+      - ../observability/tempo/tempo.yaml:/etc/tempo.yaml:ro
+      - tempo-data:/var/tempo
+
+  # Logs
+  loki:
+    image: ${LOKI_IMAGE}
+    command: ["-config.file=/etc/loki/local-config.yaml"] # config padrão da imagem (modo local)
+    ports:
+      - "3100:3100"
+    volumes:
+      - loki-data:/loki
+
+  grafana:
+    image: ${GRAFANA_IMAGE}
+    ports:
+      - "3000:3000"
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+    volumes:
+      - ../observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - victoriametrics
+      - tempo
+      - loki
+
+  # -----------------------------------------------------------------------------------
+  # API (só sobe com --profile app)
+  # -----------------------------------------------------------------------------------
+  chat-app:
+    profiles: ["app"]
+    build:
+      context: ../../Apis/app/chat-app
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: local
+      # dentro da rede do compose os hosts mudam (sobrescreve o application-local.yml)
+      SPRING_DATASOURCE_URL: jdbc:postgresql://yugabyte:5433/${DB_NAME}
+      SPRING_DATASOURCE_USERNAME: ${DB_USER}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+      SPRING_DATA_REDIS_HOST: dragonfly
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://alloy:4318/v1/traces
+      MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://alloy:4318/v1/metrics
+      CHAT_STORAGE_S3_ENDPOINT: http://rustfs:9000
+      CHAT_STORAGE_S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+      CHAT_STORAGE_S3_SECRET_KEY: ${S3_SECRET_KEY}
+      CHAT_STORAGE_S3_BUCKET: ${S3_BUCKET}
+      CHAT_STORAGE_S3_REGION: ${S3_REGION}
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs # JSON no stdout -> Alloy -> Loki
+    depends_on:
+      yugabyte-init:
+        condition: service_completed_successfully
+      dragonfly:
+        condition: service_healthy
+      kafka:
+        condition: service_started
+      rustfs-init:
+        condition: service_completed_successfully
+      alloy:
+        condition: service_started
+
+volumes:
+  yugabyte-data:
+  dragonfly-data:
+  kafka-data:
+  rustfs-data:
+  alloy-data:
+  victoriametrics-data:
+  tempo-data:
+  loki-data:
+  grafana-data:
