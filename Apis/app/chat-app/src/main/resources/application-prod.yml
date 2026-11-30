@@ -1,0 +1,65 @@
+# =====================================================================================
+#  Perfil prod — tudo vem de variáveis de ambiente (Secret/ConfigMap no Kubernetes).
+#  Variáveis sem valor padrão são OBRIGATÓRIAS: se faltarem, a aplicação não sobe.
+# =====================================================================================
+
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+      minimum-idle: ${DB_POOL_SIZE:10}
+
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      ssl:
+        enabled: ${REDIS_SSL:false}
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
+
+server:
+  forward-headers-strategy: framework   # atrás do Ingress/ALB: respeita X-Forwarded-*
+
+management:
+  server:
+    port: 8081                          # actuator em porta separada, fora do Ingress
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLING:0.1}
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTEL_TRACES_ENDPOINT}
+  otlp:
+    metrics:
+      export:
+        url: ${OTEL_METRICS_ENDPOINT}
+        step: 30s
+
+springdoc:
+  api-docs:
+    enabled: false                      # docs desabilitadas em prod
+  swagger-ui:
+    enabled: false
+
+logging:
+  level:
+    root: INFO
+    br.com.anderson.chat: INFO
+
+chat:
+  security:
+    webauthn:
+      rp-id: ${WEBAUTHN_RP_ID}
+      allowed-origins: ${WEBAUTHN_ALLOWED_ORIGINS}
+  storage:
+    s3:
+      bucket: ${S3_BUCKET}
+      region: ${AWS_REGION}

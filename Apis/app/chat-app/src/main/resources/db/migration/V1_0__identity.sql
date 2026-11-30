@@ -41,7 +41,7 @@ CREATE TABLE devices (
     id             uuid          NOT NULL,
     user_id        uuid          NOT NULL,
     platform       varchar(16)   NOT NULL,
-    name           varchar(64),                       -- "Chrome no Linux", "Galaxy A54"
+    name           varchar(64),
     push_provider  varchar(16),
     push_token     varchar(512),
     app_version    varchar(32),

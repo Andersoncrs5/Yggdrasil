@@ -1,0 +1,61 @@
+# =====================================================================================
+#  Perfil local — infraestrutura do Ops/docker (docker compose) rodando na máquina
+# =====================================================================================
+
+spring:
+  datasource:
+    # YugabyteDB (YSQL) escuta na porta 5433; o driver do PostgreSQL funciona igual
+    url: jdbc:postgresql://localhost:5433/chat
+    username: yugabyte
+    password: yugabyte
+
+  data:
+    redis:
+      host: localhost                   # Redis no dev rápido ou Dragonfly do compose: mesmo protocolo
+      port: 6379
+
+  kafka:
+    bootstrap-servers: localhost:9092
+
+management:
+  endpoint:
+    health:
+      show-details: always
+  tracing:
+    sampling:
+      probability: 1.0
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: http://localhost:4318/v1/traces     # grafana/otel-lgtm (OTLP HTTP)
+  otlp:
+    metrics:
+      export:
+        url: http://localhost:4318/v1/metrics
+        step: 10s
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+
+logging:
+  structured:
+    format:
+      console:                          # vazio = log em texto legível no terminal local
+  level:
+    br.com.anderson.chat: DEBUG
+    org.jooq.tools.LoggerListener: DEBUG   # mostra o SQL gerado pelo jOOQ
+
+chat:
+  security:
+    webauthn:
+      rp-id: localhost
+      allowed-origins: http://localhost:5173, http://localhost:8080
+  storage:
+    s3:
+      bucket: chat-media
+      region: us-east-1
+      endpoint: http://localhost:4566   # LocalStack

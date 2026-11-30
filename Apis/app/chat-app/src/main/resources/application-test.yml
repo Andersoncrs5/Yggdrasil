@@ -1,0 +1,48 @@
+# =====================================================================================
+#  Perfil test — usado pelos testes de integração
+#  Banco, Kafka e Dragonfly vêm do Testcontainers (@ServiceConnection / @DynamicPropertySource),
+#  por isso não há URLs fixas aqui.
+# =====================================================================================
+
+spring:
+  datasource:
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 5
+
+management:
+  tracing:
+    export:
+      enabled: false                    # sem exportar traces nos testes
+    sampling:
+      probability: 0.0
+  otlp:
+    metrics:
+      export:
+        enabled: false                  # sem exportar métricas nos testes
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+logging:
+  structured:
+    format:
+      console:                          # texto legível na saída dos testes
+  level:
+    br.com.anderson.chat: DEBUG
+
+chat:
+  node-id: test-node
+  websocket:
+    auth-timeout: 2s                    # testes de timeout mais rápidos
+  security:
+    webauthn:
+      rp-id: localhost
+      allowed-origins: http://localhost
+  storage:
+    s3:
+      bucket: chat-media-test
+      region: us-east-1
