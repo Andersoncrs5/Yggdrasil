@@ -28,6 +28,13 @@
 	</scm>
 	<properties>
 		<java.version>25</java.version>
+
+		<!-- banco usado SOMENTE pelo profile jooq-codegen (sobrescreva com -Dcodegen.db.url=...) -->
+		<codegen.db.url>jdbc:postgresql://localhost:5433/chat</codegen.db.url>
+		<codegen.db.user>yugabyte</codegen.db.user>
+		<codegen.db.password>yugabyte</codegen.db.password>
+		<codegen.package>br.com.anderson.chat.shared.persistence.jooq.generated</codegen.package>
+		<codegen.directory>${project.basedir}/src/main/jooq</codegen.directory>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -203,6 +210,28 @@
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
 			</plugin>
+
+			<!-- código gerado pelo jOOQ (commitado) entra no build normal, sem precisar de banco -->
+			<plugin>
+				<groupId>org.codehaus.mojo</groupId>
+				<artifactId>build-helper-maven-plugin</artifactId>
+				<version>${build-helper-maven-plugin.version}</version>
+				<executions>
+					<execution>
+						<id>add-jooq-sources</id>
+						<phase>generate-sources</phase>
+						<goals>
+							<goal>add-source</goal>
+						</goals>
+						<configuration>
+							<sources>
+								<source>${codegen.directory}</source>
+							</sources>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
+
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-compiler-plugin</artifactId>
@@ -245,5 +274,102 @@
 			</plugin>
 		</plugins>
 	</build>
+
+	<profiles>
+		<!--
+			Regenera as classes do jOOQ a partir do banco local.
+			Pré-requisito: Yugabyte rodando (Ops/docker: docker compose up -d yugabyte yugabyte-init)
+			Uso: ./mvnw -Pjooq-codegen generate-sources
+		-->
+		<profile>
+			<id>jooq-codegen</id>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.flywaydb</groupId>
+						<artifactId>flyway-maven-plugin</artifactId>
+						<version>${flyway.version}</version>
+						<executions>
+							<execution>
+								<id>migrate-before-codegen</id>
+								<phase>generate-sources</phase>
+								<goals>
+									<goal>migrate</goal>
+								</goals>
+							</execution>
+						</executions>
+						<configuration>
+							<url>${codegen.db.url}</url>
+							<user>${codegen.db.user}</user>
+							<password>${codegen.db.password}</password>
+							<locations>
+								<location>filesystem:${project.basedir}/src/main/resources/db/migration</location>
+							</locations>
+						</configuration>
+						<dependencies>
+							<dependency>
+								<groupId>org.flywaydb</groupId>
+								<artifactId>flyway-database-postgresql</artifactId>
+								<version>${flyway.version}</version>
+							</dependency>
+							<dependency>
+								<groupId>org.postgresql</groupId>
+								<artifactId>postgresql</artifactId>
+								<version>${postgresql.version}</version>
+							</dependency>
+						</dependencies>
+					</plugin>
+
+					<plugin>
+						<groupId>org.jooq</groupId>
+						<artifactId>jooq-codegen-maven</artifactId>
+						<version>${jooq.version}</version>
+						<executions>
+							<execution>
+								<id>jooq-codegen</id>
+								<phase>generate-sources</phase>
+								<goals>
+									<goal>generate</goal>
+								</goals>
+							</execution>
+						</executions>
+						<dependencies>
+							<dependency>
+								<groupId>org.postgresql</groupId>
+								<artifactId>postgresql</artifactId>
+								<version>${postgresql.version}</version>
+							</dependency>
+						</dependencies>
+						<configuration>
+							<jdbc>
+								<driver>org.postgresql.Driver</driver>
+								<url>${codegen.db.url}</url>
+								<user>${codegen.db.user}</user>
+								<password>${codegen.db.password}</password>
+							</jdbc>
+							<generator>
+								<database>
+									<name>org.jooq.meta.postgres.PostgresDatabase</name>
+									<inputSchema>public</inputSchema>
+									<excludes>flyway_schema_history</excludes>
+								</database>
+								<generate>
+									<javaTimeTypes>true</javaTimeTypes>
+									<records>true</records>
+									<pojos>false</pojos>
+									<daos>false</daos>
+									<deprecated>false</deprecated>
+								</generate>
+								<target>
+									<packageName>${codegen.package}</packageName>
+									<directory>${codegen.directory}</directory>
+								</target>
+							</generator>
+						</configuration>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
 
 </project>
