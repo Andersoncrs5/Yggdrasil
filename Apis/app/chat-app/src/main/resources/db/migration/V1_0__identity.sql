@@ -195,6 +195,7 @@ CREATE TABLE role_permissions (
 );
 
 CREATE UNIQUE INDEX uq_role_permissions_pair ON role_permissions (role_code, permission_code) WHERE deleted_at IS NULL;
+CREATE INDEX ix_role_permissions_permission ON role_permissions (permission_code) WHERE deleted_at IS NULL;
 
 CREATE TABLE user_roles (
     id          uuid          NOT NULL,
@@ -214,3 +215,5 @@ CREATE TABLE user_roles (
 );
 
 CREATE UNIQUE INDEX uq_user_roles_pair ON user_roles (user_id, role_code) WHERE deleted_at IS NULL;
+CREATE INDEX ix_user_roles_role ON user_roles (role_code) WHERE deleted_at IS NULL;
+CREATE INDEX ix_user_roles_granted_by ON user_roles (granted_by) WHERE granted_by IS NOT NULL;

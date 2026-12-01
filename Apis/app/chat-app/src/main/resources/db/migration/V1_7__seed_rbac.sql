@@ -3,18 +3,18 @@ INSERT INTO roles (code, name, description, display_order, is_system) VALUES
     ('MODERATOR', 'Moderador',     'Analisa denúncias e aplica ações de moderação', 1, true),
     ('ADMIN',     'Administrador', 'Acesso total à administração da plataforma',   2, true);
 
-INSERT INTO permissions (code, description) VALUES
-    ('user:read:any',             'Ver dados de qualquer usuário'),
-    ('user:suspend',              'Suspender usuários'),
-    ('user:ban',                  'Banir usuários'),
-    ('message:delete:any',        'Apagar qualquer mensagem'),
-    ('conversation:delete:any',   'Apagar qualquer conversa ou grupo'),
-    ('report:read',               'Listar denúncias'),
-    ('report:review',             'Assumir e resolver denúncias'),
-    ('moderation:action',         'Aplicar ações de moderação'),
-    ('moderation:revoke',         'Revogar ações de moderação'),
-    ('audit:read',                'Consultar o log de auditoria'),
-    ('role:assign',               'Atribuir e remover papéis');
+INSERT INTO permissions (code, name, resource, action, description, display_order, is_system) VALUES
+    ('user:read:any',           'Ver qualquer usuário',      'user',         'read:any',   'Ver dados de qualquer usuário',      10, true),
+    ('user:suspend',            'Suspender usuário',         'user',         'suspend',    'Suspender usuários',                 11, true),
+    ('user:ban',                'Banir usuário',             'user',         'ban',        'Banir usuários',                     12, true),
+    ('message:delete:any',      'Apagar qualquer mensagem',  'message',      'delete:any', 'Apagar qualquer mensagem',           20, true),
+    ('conversation:delete:any', 'Apagar qualquer conversa',  'conversation', 'delete:any', 'Apagar qualquer conversa ou grupo',  30, true),
+    ('report:read',             'Listar denúncias',          'report',       'read',       'Listar denúncias',                   40, true),
+    ('report:review',           'Revisar denúncias',         'report',       'review',     'Assumir e resolver denúncias',       41, true),
+    ('moderation:action',       'Aplicar moderação',         'moderation',   'action',     'Aplicar ações de moderação',         50, true),
+    ('moderation:revoke',       'Revogar moderação',         'moderation',   'revoke',     'Revogar ações de moderação',         51, true),
+    ('audit:read',              'Consultar auditoria',       'audit',        'read',       'Consultar o log de auditoria',       60, true),
+    ('role:assign',             'Atribuir papéis',           'role',         'assign',     'Atribuir e remover papéis',          70, true);
 
 INSERT INTO role_permissions (role_code, permission_code) VALUES
     ('MODERATOR', 'user:read:any'),
