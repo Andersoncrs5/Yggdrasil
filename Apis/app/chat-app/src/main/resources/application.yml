@@ -1,36 +1,28 @@
 spring:
   application:
     name: chat-app
-
   profiles:
     default: local
-
   threads:
     virtual:
       enabled: true
-
   lifecycle:
     timeout-per-shutdown-phase: 30s
-
   docker:
     compose:
       enabled: false
-
   datasource:
     hikari:
       pool-name: chat-hikari
-      maximum-pool-size: 50
+      maximum-pool-size: 10
       minimum-idle: 10
-      connection-timeout: 5s
-      max-lifetime: 30m
-
+      connection-timeout: 5000
+      max-lifetime: 1800000
   jooq:
     sql-dialect: postgres
-
   flyway:
     enabled: true
     locations: classpath:db/migration
-
   kafka:
     consumer:
       group-id: chat-app
@@ -79,9 +71,9 @@ logging:
   structured:
     format:
       console: ecs
+
 chat:
   node-id: ${HOSTNAME:local-node}
-
   security:
     jwt:
       issuer: yggdrasil
@@ -94,7 +86,6 @@ chat:
     webauthn:
       rp-name: Yggdrasil
       challenge-ttl: 5m
-
   websocket:
     path: /ws
     auth-timeout: 5s
@@ -102,28 +93,23 @@ chat:
     max-missed-pongs: 2
     outbound-queue-capacity: 1000
     presence-ttl: 60s
-
   rate-limit:
     messages:
       per-second: 20
       burst: 40
-
   messaging:
     history-max-page-size: 100
     scheduled-buckets: 16
-
   outbox:
     retention: 3d
     cleanup-batch-size: 1000
   inbox:
     retention: 7d
     cleanup-batch-size: 1000
-
   transaction:
     max-attempts: 3
     backoff-min: 10ms
     backoff-max: 50ms
-
   storage:
     s3:
       presign-ttl: 15m
