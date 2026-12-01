@@ -1,7 +1,13 @@
 package br.com.anderson.chat.modules.identity.application.dto.user.filter;
 
+import static br.com.anderson.chat.modules.identity.application.dto.user.rules.UserValidationRules.DISPLAY_NAME_MAX_LENGTH;
+import static br.com.anderson.chat.modules.identity.application.dto.user.rules.UserValidationRules.EMAIL_MAX_LENGTH;
+import static br.com.anderson.chat.modules.identity.application.dto.user.rules.UserValidationRules.USERNAME_MAX_LENGTH;
+
+import br.com.anderson.chat.modules.identity.application.dto.role.rules.RoleValidationRules;
 import br.com.anderson.chat.modules.identity.domain.enums.UserStatusEnum;
 import br.com.anderson.chat.shared.bases.filter.FilterBaseDTO;
+import br.com.anderson.chat.shared.bases.filter.rules.StringMatchRules;
 import br.com.anderson.chat.shared.bases.filter.enums.StringMatchModeEnum;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Pattern;
@@ -15,20 +21,20 @@ import org.jspecify.annotations.Nullable;
 
 import java.time.OffsetDateTime;
 import java.util.Set;
+import java.util.UUID;
 
-import static br.com.anderson.chat.modules.identity.application.dto.user.rules.UserValidationRules.*;
-
-/**
- * Filtro da listagem administrativa de usuários.
- * Ex.: ?phone=+5586&phoneMatch=STARTS_WITH&username=ander&usernameMatch=CONTAINS&statuses=BANNED
- *
- * <p>Contém dados pessoais (telefone, e-mail): endpoint restrito a admin/moderação.
- */
 @Getter
 @Setter
 @SuperBuilder
 @NoArgsConstructor
 public class UserFilterDTO extends FilterBaseDTO {
+
+    public static final int MAX_IDS = 100;
+    public static final int MAX_ROLE_CODES = 10;
+
+    @Size(max = MAX_IDS)
+    @Builder.Default
+    private Set<UUID> ids = Set.of();
 
     @Size(max = USERNAME_MAX_LENGTH)
     @Pattern(regexp = "^[a-zA-Z0-9_]*$", message = "may contain only letters, digits or underscore")
@@ -44,12 +50,13 @@ public class UserFilterDTO extends FilterBaseDTO {
     private StringMatchModeEnum phoneMatch = StringMatchModeEnum.EXACT;
 
     @Size(max = EMAIL_MAX_LENGTH)
+    @Pattern(regexp = "^\\S*$", message = "cannot contain spaces")
     private @Nullable String email;
 
     @Builder.Default
     private StringMatchModeEnum emailMatch = StringMatchModeEnum.EXACT;
 
-    @Size(min = 2, max = DISPLAY_NAME_MAX_LENGTH)
+    @Size(max = DISPLAY_NAME_MAX_LENGTH)
     private @Nullable String displayName;
 
     @Builder.Default
@@ -57,6 +64,22 @@ public class UserFilterDTO extends FilterBaseDTO {
 
     @Builder.Default
     private Set<UserStatusEnum> statuses = Set.of();
+
+    @Size(max = MAX_ROLE_CODES)
+    @Builder.Default
+    private Set<@Pattern(regexp = RoleValidationRules.CODE_REGEX, message = RoleValidationRules.CODE_MESSAGE) String> roleCodes = Set.of();
+
+    private @Nullable Boolean hasUsername;
+
+    private @Nullable Boolean hasEmail;
+
+    private @Nullable Boolean hasPhone;
+
+    private @Nullable Boolean hasAvatar;
+
+    private @Nullable Boolean hasPasskey;
+
+    private @Nullable Boolean hasLastSeen;
 
     private @Nullable OffsetDateTime lastSeenAtMin;
 
@@ -67,14 +90,24 @@ public class UserFilterDTO extends FilterBaseDTO {
         return lastSeenAtMin == null || lastSeenAtMax == null || !lastSeenAtMin.isAfter(lastSeenAtMax);
     }
 
-    @AssertTrue(message = "CONTAINS requires at least 3 characters")
-    public boolean isContainsTermLongEnough() {
-        return longEnough(username, usernameMatch)
-                && longEnough(phone, phoneMatch)
-                && longEnough(email, emailMatch);
+    @AssertTrue(message = "lastSeenAtMin/lastSeenAtMax cannot be combined with hasLastSeen=false")
+    public boolean isLastSeenConsistent() {
+        boolean hasRange = lastSeenAtMin != null || lastSeenAtMax != null;
+        return !hasRange || !Boolean.FALSE.equals(hasLastSeen);
     }
 
-    private static boolean longEnough(@Nullable String value, StringMatchModeEnum mode) {
-        return value == null || mode != StringMatchModeEnum.CONTAINS || value.strip().length() >= 3;
+    @AssertTrue(message = "a value cannot be searched together with has<Field>=false for the same field")
+    public boolean isPresenceConsistent() {
+        return StringMatchRules.presenceConsistent(username, hasUsername)
+                && StringMatchRules.presenceConsistent(email, hasEmail)
+                && StringMatchRules.presenceConsistent(phone, hasPhone);
+    }
+
+    @AssertTrue(message = StringMatchRules.TOO_SHORT_MESSAGE)
+    public boolean isSearchTermsLongEnough() {
+        return StringMatchRules.longEnough(username, usernameMatch)
+                && StringMatchRules.longEnough(phone, phoneMatch)
+                && StringMatchRules.longEnough(email, emailMatch)
+                && StringMatchRules.longEnough(displayName, displayNameMatch);
     }
 }
