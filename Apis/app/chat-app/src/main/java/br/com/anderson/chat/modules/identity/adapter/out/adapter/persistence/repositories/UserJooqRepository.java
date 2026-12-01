@@ -3,6 +3,7 @@ package br.com.anderson.chat.modules.identity.adapter.out.adapter.persistence.re
 import static br.com.anderson.chat.shared.persistence.jooq.generated.Tables.USERS;
 import static br.com.anderson.chat.shared.persistence.jooq.generated.Tables.USER_ROLES;
 
+import br.com.anderson.chat.modules.identity.adapter.out.adapter.persistence.mapper.UserPersistenceMapper;
 import br.com.anderson.chat.modules.identity.application.dto.user.filter.UserFilterDTO;
 import br.com.anderson.chat.modules.identity.domain.entity.UserEntity;
 import br.com.anderson.chat.modules.identity.domain.enums.UserStatusEnum;
@@ -26,6 +27,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
+
 @Repository
 public class UserJooqRepository extends AbstractJooqRepository<UsersRecord, UserEntity, UserFilterDTO>
         implements UserRepository {
@@ -38,9 +40,12 @@ public class UserJooqRepository extends AbstractJooqRepository<UsersRecord, User
             "lastSeenAt", USERS.LAST_SEEN_AT,
             "status", USERS.STATUS);
 
-    public UserJooqRepository(DSLContext dsl, Clock clock) {
+    private final UserPersistenceMapper mapper;
+
+    public UserJooqRepository(DSLContext dsl, Clock clock, UserPersistenceMapper mapper) {
         super(dsl, USERS, new JooqFilterSupport.BaseFields(
                 USERS.ID, USERS.VERSION, USERS.CREATED_AT, USERS.UPDATED_AT, USERS.DELETED_AT), clock);
+        this.mapper = Objects.requireNonNull(mapper, "mapper");
     }
 
     @Override
@@ -128,7 +133,8 @@ public class UserJooqRepository extends AbstractJooqRepository<UsersRecord, User
                 .and(JooqMatchSupport.match(USERS.PHONE, filter.getPhone(), filter.getPhoneMatch()))
                 .and(JooqMatchSupport.match(USERS.EMAIL, filter.getEmail(), filter.getEmailMatch()))
                 .and(JooqMatchSupport.match(USERS.DISPLAY_NAME, filter.getDisplayName(), filter.getDisplayNameMatch()))
-                .and(filter.getStatuses().isEmpty() ? DSL.noCondition() : USERS.STATUS.in(filter.getStatuses().stream().map(UserStatusEnum::dbValue).toList()))
+                .and(filter.getStatuses().isEmpty() ? DSL.noCondition()
+                        : USERS.STATUS.in(filter.getStatuses().stream().map(UserStatusEnum::dbValue).toList()))
                 .and(JooqMatchSupport.presence(USERS.USERNAME, filter.getHasUsername()))
                 .and(JooqMatchSupport.presence(USERS.EMAIL, filter.getHasEmail()))
                 .and(JooqMatchSupport.presence(USERS.PHONE, filter.getHasPhone()))
@@ -148,40 +154,12 @@ public class UserJooqRepository extends AbstractJooqRepository<UsersRecord, User
 
     @Override
     protected UserEntity toEntity(UsersRecord record) {
-        return UserEntity.builder()
-                .id(record.getId())
-                .version(record.getVersion())
-                .createdAt(record.getCreatedAt())
-                .updatedAt(record.getUpdatedAt())
-                .deletedAt(record.getDeletedAt())
-                .username(record.getUsername())
-                .phone(record.getPhone())
-                .email(record.getEmail())
-                .displayName(record.getDisplayName())
-                .avatarKey(record.getAvatarKey())
-                .bio(record.getBio())
-                .status(UserStatusEnum.fromDbValue(record.getStatus()))
-                .webauthnUserHandle(record.getWebauthnUserHandle())
-                .lastSeenAt(record.getLastSeenAt())
-                .build();
+        return mapper.toEntity(record);
     }
 
     @Override
     protected void fillRecord(UserEntity entity, UsersRecord record) {
-        record.setId(entity.getId());
-        record.setVersion(entity.getVersion());
-        record.setCreatedAt(entity.getCreatedAt());
-        record.setUpdatedAt(entity.getUpdatedAt());
-        record.setDeletedAt(entity.getDeletedAt());
-        record.setUsername(entity.getUsername());
-        record.setPhone(entity.getPhone());
-        record.setEmail(entity.getEmail());
-        record.setDisplayName(entity.getDisplayName());
-        record.setAvatarKey(entity.getAvatarKey());
-        record.setBio(entity.getBio());
-        record.setStatus(entity.getStatus().dbValue());
-        record.setWebauthnUserHandle(entity.getWebauthnUserHandle());
-        record.setLastSeenAt(entity.getLastSeenAt());
+        mapper.fillRecord(entity, record);
     }
 
     private Optional<UserEntity> findActiveBy(Condition condition) {
