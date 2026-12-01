@@ -1,7 +1,7 @@
-INSERT INTO roles (code, description) VALUES
-    ('USER',      'Usuário comum da plataforma'),
-    ('MODERATOR', 'Revisa denúncias e aplica ações de moderação'),
-    ('ADMIN',     'Administração completa da plataforma');
+INSERT INTO roles (code, name, description, display_order, is_system) VALUES
+    ('USER',      'Usuário',       'Permissões básicas de qualquer conta',        0, true),
+    ('MODERATOR', 'Moderador',     'Analisa denúncias e aplica ações de moderação', 1, true),
+    ('ADMIN',     'Administrador', 'Acesso total à administração da plataforma',   2, true);
 
 INSERT INTO permissions (code, description) VALUES
     ('user:read:any',             'Ver dados de qualquer usuário'),

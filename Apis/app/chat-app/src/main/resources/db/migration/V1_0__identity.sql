@@ -1,7 +1,4 @@
--- =====================================================================================
---  V1_0 — Identidade, autenticação e RBAC global (schema.sql seções 1 e 2)
---  Módulo dono: identity
--- =====================================================================================
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 -- -------------------------------------------------------------------------------------
 -- 1. IDENTIDADE E AUTENTICAÇÃO
@@ -36,7 +33,6 @@ CREATE UNIQUE INDEX uq_users_phone           ON users (phone)                WHE
 CREATE UNIQUE INDEX uq_users_email           ON users (email)                WHERE email IS NOT NULL;
 CREATE UNIQUE INDEX uq_users_webauthn_handle ON users (webauthn_user_handle) WHERE webauthn_user_handle IS NOT NULL;
 
-
 CREATE TABLE devices (
     id             uuid          NOT NULL,
     user_id        uuid          NOT NULL,
@@ -46,8 +42,11 @@ CREATE TABLE devices (
     push_token     varchar(512),
     app_version    varchar(32),
     last_seen_at   timestamptz,
-    created_at     timestamptz   NOT NULL DEFAULT now(),
     revoked_at     timestamptz,
+    created_at     timestamptz   NOT NULL DEFAULT now(),
+    updated_at     timestamptz   NOT NULL DEFAULT now(),
+    deleted_at     timestamptz,
+    version        bigint        NOT NULL DEFAULT 0,
 
     CONSTRAINT pk_devices PRIMARY KEY (id),
     CONSTRAINT fk_devices_user FOREIGN KEY (user_id) REFERENCES users (id),
@@ -71,6 +70,10 @@ CREATE TABLE refresh_tokens (
     replaced_by     uuid,
     revoked_at      timestamptz,
     revoked_reason  varchar(32),
+    created_at      timestamptz   NOT NULL DEFAULT now(),
+    updated_at      timestamptz   NOT NULL DEFAULT now(),
+    deleted_at      timestamptz,
+    version         bigint        NOT NULL DEFAULT 0,
 
     CONSTRAINT pk_refresh_tokens PRIMARY KEY (id),
     CONSTRAINT fk_refresh_tokens_user   FOREIGN KEY (user_id)   REFERENCES users (id),
@@ -88,7 +91,8 @@ CREATE INDEX        ix_refresh_tokens_device ON refresh_tokens (device_id);
 
 
 CREATE TABLE webauthn_credentials (
-    credential_id                 bytea         NOT NULL,
+    id                            uuid          NOT NULL,
+    credential_id                 bytea         NOT NULL,   -- id gerado pelo autenticador (busca no login)
     user_id                       uuid          NOT NULL,
     public_key_cose               bytea         NOT NULL,
     sign_count                    bigint        NOT NULL DEFAULT 0,
@@ -101,10 +105,14 @@ CREATE TABLE webauthn_credentials (
     backup_eligible               boolean       NOT NULL DEFAULT false,
     backup_state                  boolean       NOT NULL DEFAULT false,
     label                         varchar(64),         -- "iPhone do Anderson"
-    created_at                    timestamptz   NOT NULL DEFAULT now(),
     last_used_at                  timestamptz,
+    created_at                    timestamptz   NOT NULL DEFAULT now(),
+    updated_at                    timestamptz   NOT NULL DEFAULT now(),
+    deleted_at                    timestamptz,
+    version                       bigint        NOT NULL DEFAULT 0,
 
-    CONSTRAINT pk_webauthn_credentials PRIMARY KEY (credential_id),
+    CONSTRAINT pk_webauthn_credentials PRIMARY KEY (id),
+    CONSTRAINT uq_webauthn_credentials_credential_id UNIQUE (credential_id),
     CONSTRAINT fk_webauthn_credentials_user FOREIGN KEY (user_id) REFERENCES users (id),
     CONSTRAINT ck_webauthn_sign_count CHECK (sign_count >= 0)
 );
@@ -117,43 +125,92 @@ CREATE INDEX ix_webauthn_credentials_user ON webauthn_credentials (user_id);
 -- -------------------------------------------------------------------------------------
 
 CREATE TABLE roles (
-    code         varchar(32)   NOT NULL,              -- 'USER', 'MODERATOR', 'ADMIN'
-    description  varchar(256),
-    created_at   timestamptz   NOT NULL DEFAULT now(),
+    id             uuid          NOT NULL DEFAULT gen_random_uuid(),
+    code           varchar(32)   NOT NULL,
+    name           varchar(64)   NOT NULL,
+    description    varchar(256),
+    display_order  integer       NOT NULL DEFAULT 0,
+    is_active      BOOLEAN NOT NULL DEFAULT TRUE,
+    is_system      boolean       NOT NULL DEFAULT false,
+    icon_key       varchar(32),
+    color_key      varchar(32),
+    created_by     uuid,
+    created_at     timestamptz   NOT NULL DEFAULT now(),
+    updated_at     timestamptz   NOT NULL DEFAULT now(),
+    deleted_at     timestamptz,
+    version        bigint        NOT NULL DEFAULT 0,
 
-    CONSTRAINT pk_roles PRIMARY KEY (code),
-    CONSTRAINT ck_roles_code CHECK (code ~ '^[A-Z][A-Z_]{1,31}$')
+    CONSTRAINT pk_roles PRIMARY KEY (id),
+    CONSTRAINT uq_roles_code UNIQUE (code),
+    CONSTRAINT ck_roles_code CHECK (code ~ '^[A-Z][A-Z_]{1,31}$'),
+    CONSTRAINT fk_roles_created_by FOREIGN KEY (created_by) REFERENCES users (id),
+    CONSTRAINT ck_roles_display_order CHECK (display_order >= 0),
+    CONSTRAINT ck_roles_icon_key CHECK (icon_key IS NULL OR icon_key ~ '^[a-z][a-z0-9-]{0,63}$')
+
 );
 
+CREATE INDEX ix_roles_listing ON roles (display_order ASC, code ASC) WHERE deleted_at IS NULL;
+CREATE INDEX ix_roles_created_by ON roles (created_by) WHERE created_by IS NOT NULL;
 
 CREATE TABLE permissions (
-    code         varchar(64)   NOT NULL,              -- 'report:review', 'user:ban'
-    description  varchar(256),
-    created_at   timestamptz   NOT NULL DEFAULT now(),
+    id             uuid          NOT NULL DEFAULT gen_random_uuid(),
+    code           varchar(64)   NOT NULL,
+    name           varchar(64)   NOT NULL,
+    resource       varchar(32)   NOT NULL,
+    action         varchar(32)   NOT NULL,
+    color_key      varchar(32),
+    description    varchar(256),
+    display_order  integer       NOT NULL DEFAULT 0,
+    is_system      boolean       NOT NULL DEFAULT false,
+    is_active      boolean       NOT NULL DEFAULT true,
+    created_by     uuid,
+    created_at     timestamptz   NOT NULL DEFAULT now(),
+    updated_at     timestamptz   NOT NULL DEFAULT now(),
+    deleted_at     timestamptz,
+    version        bigint        NOT NULL DEFAULT 0,
 
-    CONSTRAINT pk_permissions PRIMARY KEY (code),
-    CONSTRAINT ck_permissions_code CHECK (code ~ '^[a-z]+(:[a-z_]+){1,2}$')
+    CONSTRAINT pk_permissions PRIMARY KEY (id),
+    CONSTRAINT uq_permissions_code UNIQUE (code),
+    CONSTRAINT fk_permissions_created_by FOREIGN KEY (created_by) REFERENCES users (id),
+    CONSTRAINT ck_permissions_code CHECK (code ~ '^[a-z]+(:[a-z_]+){1,2}$'),
+    CONSTRAINT ck_permissions_display_order CHECK (display_order >= 0)
 );
 
+CREATE INDEX ix_permissions_resource_action ON permissions (resource, action) WHERE deleted_at IS NULL;
+CREATE INDEX ix_permissions_display_order ON permissions (display_order, id) WHERE deleted_at IS NULL AND is_active = TRUE;
+CREATE INDEX ix_permissions_created_by ON permissions (created_by) WHERE created_by IS NOT NULL;
 
 CREATE TABLE role_permissions (
-    role_code        varchar(32)  NOT NULL,
-    permission_code  varchar(64)  NOT NULL,
+    id               uuid          NOT NULL DEFAULT gen_random_uuid(),
+    role_code        varchar(32)   NOT NULL,
+    permission_code  varchar(64)   NOT NULL,
+    created_at       timestamptz   NOT NULL DEFAULT now(),
+    updated_at       timestamptz   NOT NULL DEFAULT now(),
+    deleted_at       timestamptz,
+    version          bigint        NOT NULL DEFAULT 0,
 
-    CONSTRAINT pk_role_permissions PRIMARY KEY (role_code, permission_code),
+    CONSTRAINT pk_role_permissions PRIMARY KEY (id),
     CONSTRAINT fk_role_permissions_role       FOREIGN KEY (role_code)       REFERENCES roles (code)       ON DELETE CASCADE,
     CONSTRAINT fk_role_permissions_permission FOREIGN KEY (permission_code) REFERENCES permissions (code) ON DELETE CASCADE
 );
 
+CREATE UNIQUE INDEX uq_role_permissions_pair ON role_permissions (role_code, permission_code) WHERE deleted_at IS NULL;
 
 CREATE TABLE user_roles (
+    id          uuid          NOT NULL,
     user_id     uuid          NOT NULL,
     role_code   varchar(32)   NOT NULL,
-    granted_by  uuid,                                  -- NULL = sistema (ex.: USER no cadastro)
+    granted_by  uuid,
     granted_at  timestamptz   NOT NULL DEFAULT now(),
+    created_at  timestamptz   NOT NULL DEFAULT now(),
+    updated_at  timestamptz   NOT NULL DEFAULT now(),
+    deleted_at  timestamptz,
+    version     bigint        NOT NULL DEFAULT 0,
 
-    CONSTRAINT pk_user_roles PRIMARY KEY (user_id, role_code),
+    CONSTRAINT pk_user_roles PRIMARY KEY (id),
     CONSTRAINT fk_user_roles_user       FOREIGN KEY (user_id)    REFERENCES users (id),
     CONSTRAINT fk_user_roles_role       FOREIGN KEY (role_code)  REFERENCES roles (code),
     CONSTRAINT fk_user_roles_granted_by FOREIGN KEY (granted_by) REFERENCES users (id)
 );
+
+CREATE UNIQUE INDEX uq_user_roles_pair ON user_roles (user_id, role_code) WHERE deleted_at IS NULL;
