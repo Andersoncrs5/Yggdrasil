@@ -1,0 +1,38 @@
+package br.com.anderson.chat.modules.identity.application.dto.role.request;
+
+import static br.com.anderson.chat.modules.identity.application.dto.role.rules.RoleValidationRules.DESCRIPTION_MAX_LENGTH;
+import static br.com.anderson.chat.modules.identity.application.dto.role.rules.RoleValidationRules.KEY_MESSAGE;
+import static br.com.anderson.chat.modules.identity.application.dto.role.rules.RoleValidationRules.KEY_OR_EMPTY_REGEX;
+import static br.com.anderson.chat.modules.identity.application.dto.role.rules.RoleValidationRules.NAME_MAX_LENGTH;
+
+import br.com.anderson.chat.modules.identity.domain.entity.RoleEntity;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Size;
+import org.jspecify.annotations.Nullable;
+
+public record UpdateRoleDTO(
+        @NotBlank
+        @Size(max = NAME_MAX_LENGTH)
+        String name,
+
+        @Size(max = DESCRIPTION_MAX_LENGTH)
+        @Nullable String description,
+
+        @NotNull
+        @PositiveOrZero
+        Integer displayOrder,
+
+        @Pattern(regexp = KEY_OR_EMPTY_REGEX, message = KEY_MESSAGE)
+        @Nullable String iconKey,
+
+        @Pattern(regexp = KEY_OR_EMPTY_REGEX, message = KEY_MESSAGE)
+        @Nullable String colorKey) {
+
+    public RoleEntity.Details toDetails() {
+        return new RoleEntity.Details(name, description, displayOrder, iconKey, colorKey);
+    }
+}
