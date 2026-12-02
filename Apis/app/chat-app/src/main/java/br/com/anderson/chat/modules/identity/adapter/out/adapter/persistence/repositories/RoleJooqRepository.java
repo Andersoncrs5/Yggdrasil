@@ -4,6 +4,7 @@ import static br.com.anderson.chat.shared.persistence.jooq.generated.Tables.ROLE
 import static br.com.anderson.chat.shared.persistence.jooq.generated.Tables.ROLE_PERMISSIONS;
 import static br.com.anderson.chat.shared.persistence.jooq.generated.Tables.USER_ROLES;
 
+import br.com.anderson.chat.modules.identity.adapter.out.adapter.persistence.mapper.RolePersistenceMapper;
 import br.com.anderson.chat.modules.identity.application.dto.role.filter.RoleFilterDTO;
 import br.com.anderson.chat.modules.identity.domain.entity.RoleEntity;
 import br.com.anderson.chat.modules.identity.port.out.RoleRepository;
@@ -44,9 +45,12 @@ public class RoleJooqRepository extends AbstractJooqRepository<RolesRecord, Role
             "name", ROLES.NAME,
             "displayOrder", ROLES.DISPLAY_ORDER);
 
-    public RoleJooqRepository(DSLContext dsl, Clock clock) {
+    private final RolePersistenceMapper mapper;
+
+    public RoleJooqRepository(DSLContext dsl, Clock clock, RolePersistenceMapper mapper) {
         super(dsl, ROLES, new JooqFilterSupport.BaseFields(
                 ROLES.ID, ROLES.VERSION, ROLES.CREATED_AT, ROLES.UPDATED_AT, ROLES.DELETED_AT), clock);
+        this.mapper = Objects.requireNonNull(mapper, "mapper");
     }
 
     @Override
@@ -208,40 +212,12 @@ public class RoleJooqRepository extends AbstractJooqRepository<RolesRecord, Role
 
     @Override
     protected RoleEntity toEntity(RolesRecord record) {
-        return RoleEntity.builder()
-                .id(record.getId())
-                .version(record.getVersion())
-                .createdAt(record.getCreatedAt())
-                .updatedAt(record.getUpdatedAt())
-                .deletedAt(record.getDeletedAt())
-                .code(record.getCode())
-                .name(record.getName())
-                .description(record.getDescription())
-                .displayOrder(record.getDisplayOrder())
-                .active(record.getIsActive())
-                .system(record.getIsSystem())
-                .iconKey(record.getIconKey())
-                .colorKey(record.getColorKey())
-                .createdBy(record.getCreatedBy())
-                .build();
+        return mapper.toEntity(record);
     }
 
     @Override
     protected void fillRecord(RoleEntity entity, RolesRecord record) {
-        record.setId(entity.getId());
-        record.setVersion(entity.getVersion());
-        record.setCreatedAt(entity.getCreatedAt());
-        record.setUpdatedAt(entity.getUpdatedAt());
-        record.setDeletedAt(entity.getDeletedAt());
-        record.setCode(entity.getCode());
-        record.setName(entity.getName());
-        record.setDescription(entity.getDescription());
-        record.setDisplayOrder(entity.getDisplayOrder());
-        record.setIsActive(entity.isActive());
-        record.setIsSystem(entity.isSystem());
-        record.setIconKey(entity.getIconKey());
-        record.setColorKey(entity.getColorKey());
-        record.setCreatedBy(entity.getCreatedBy());
+        mapper.fillRecord(entity, record);
     }
 
     private static @Nullable String normalizeCode(@Nullable String code) {
