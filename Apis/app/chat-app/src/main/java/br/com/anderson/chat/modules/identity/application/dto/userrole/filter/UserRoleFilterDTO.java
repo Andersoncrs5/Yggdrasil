@@ -1,9 +1,9 @@
 package br.com.anderson.chat.modules.identity.application.dto.userrole.filter;
 
 import br.com.anderson.chat.modules.identity.application.dto.role.criteria.RoleCriteriaDTO;
-import br.com.anderson.chat.modules.identity.application.dto.role.rules.RoleValidationRules;
 import br.com.anderson.chat.modules.identity.application.dto.user.criteria.UserCriteriaDTO;
 import br.com.anderson.chat.modules.identity.application.dto.userrole.filter.enums.UserRoleIncludeEnum;
+import br.com.anderson.chat.modules.identity.application.dto.userrole.rules.UserRoleValidationRules;
 import br.com.anderson.chat.shared.bases.filter.FilterBaseDTO;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
@@ -28,7 +28,7 @@ public class UserRoleFilterDTO extends FilterBaseDTO {
 
     private @Nullable UUID userId;
 
-    @Pattern(regexp = RoleValidationRules.CODE_REGEX, message = RoleValidationRules.CODE_MESSAGE)
+    @Pattern(regexp = UserRoleValidationRules.ROLE_CODE_REGEX, message = UserRoleValidationRules.ROLE_CODE_MESSAGE)
     private @Nullable String roleCode;
 
     private @Nullable UUID grantedBy;
@@ -56,12 +56,12 @@ public class UserRoleFilterDTO extends FilterBaseDTO {
         return include.contains(relation);
     }
 
-    @AssertTrue(message = "grantedAtMin must be before or equal to grantedAtMax")
+    @AssertTrue(message = UserRoleValidationRules.GRANTED_AT_RANGE_MESSAGE)
     public boolean isGrantedAtRangeValid() {
         return grantedAtMin == null || grantedAtMax == null || !grantedAtMin.isAfter(grantedAtMax);
     }
 
-    @AssertTrue(message = "grantedBy cannot be combined with grantedBySystem=true")
+    @AssertTrue(message = UserRoleValidationRules.GRANTED_BY_CONSISTENCY_MESSAGE)
     public boolean isGrantedByConsistent() {
         return grantedBy == null || !Boolean.TRUE.equals(grantedBySystem);
     }
