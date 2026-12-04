@@ -61,6 +61,10 @@ public final class Result<T> {
         return new Result<>(null, List.of(), Map.of(), 204);
     }
 
+    public static <T> Result<T> success(@Nullable T value) {
+        return new Result<>(value, List.of(), Map.of(), 200);
+    }
+
     public static <T> Result<T> success(@Nullable T value, int status) {
         return new Result<>(value, List.of(), Map.of(), status);
     }
