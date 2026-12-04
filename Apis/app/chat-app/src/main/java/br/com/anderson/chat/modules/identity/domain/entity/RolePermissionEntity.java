@@ -2,11 +2,14 @@ package br.com.anderson.chat.modules.identity.domain.entity;
 
 import br.com.anderson.chat.shared.bases.entity.BaseEntity;
 import br.com.anderson.chat.shared.result.Result;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.experimental.SuperBuilder;
+import org.jspecify.annotations.Nullable;
 
 import java.time.OffsetDateTime;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 @Getter
@@ -16,9 +19,11 @@ public class RolePermissionEntity extends BaseEntity {
     private String roleCode;
     private String permissionCode;
 
-    // ---------------------------------------------------------------------------------
-    // Concessão
-    // ---------------------------------------------------------------------------------
+    @Getter(AccessLevel.NONE)
+    private @Nullable RoleEntity role;
+
+    @Getter(AccessLevel.NONE)
+    private @Nullable PermissionEntity permission;
 
     public static Result<RolePermissionEntity> grant(UUID id,
                                                      RoleEntity role,
@@ -49,6 +54,8 @@ public class RolePermissionEntity extends BaseEntity {
                 .updatedAt(now)
                 .roleCode(role.getCode())
                 .permissionCode(permission.getCode())
+                .role(role)
+                .permission(permission)
                 .build();
 
         return Result.ok(link);
@@ -60,6 +67,39 @@ public class RolePermissionEntity extends BaseEntity {
             softDelete(now);
         }
     }
+
+    public Optional<RoleEntity> findRole() {
+        return Optional.ofNullable(role);
+    }
+
+    public Optional<PermissionEntity> findPermission() {
+        return Optional.ofNullable(permission);
+    }
+
+    public boolean isRoleLoaded() {
+        return role != null;
+    }
+
+    public boolean isPermissionLoaded() {
+        return permission != null;
+    }
+
+    public void attachRole(RoleEntity loaded) {
+        Objects.requireNonNull(loaded, "loaded");
+        if (!loaded.getCode().equals(roleCode)) {
+            throw new IllegalArgumentException("Role " + loaded.getCode() + " does not belong to this link");
+        }
+        this.role = loaded;
+    }
+
+    public void attachPermission(PermissionEntity loaded) {
+        Objects.requireNonNull(loaded, "loaded");
+        if (!loaded.getCode().equals(permissionCode)) {
+            throw new IllegalArgumentException("Permission " + loaded.getCode() + " does not belong to this link");
+        }
+        this.permission = loaded;
+    }
+
     public boolean isActive() {
         return !isDeleted();
     }

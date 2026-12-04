@@ -2,12 +2,14 @@ package br.com.anderson.chat.modules.identity.domain.entity;
 
 import br.com.anderson.chat.shared.bases.entity.BaseEntity;
 import br.com.anderson.chat.shared.result.Result;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.experimental.SuperBuilder;
 import org.jspecify.annotations.Nullable;
 
 import java.time.OffsetDateTime;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 @Getter
@@ -18,6 +20,15 @@ public class UserRoleEntity extends BaseEntity {
     private String roleCode;
     private @Nullable UUID grantedBy;
     private OffsetDateTime grantedAt;
+
+    @Getter(AccessLevel.NONE)
+    private @Nullable UserEntity user;
+
+    @Getter(AccessLevel.NONE)
+    private @Nullable RoleEntity role;
+
+    @Getter(AccessLevel.NONE)
+    private @Nullable UserEntity grantedByUser;
 
     public static Result<UserRoleEntity> grant(UUID id,
                                                UserEntity user,
@@ -51,6 +62,8 @@ public class UserRoleEntity extends BaseEntity {
                 .roleCode(role.getCode())
                 .grantedBy(grantedBy)
                 .grantedAt(now)
+                .user(user)
+                .role(role)
                 .build();
 
         return Result.ok(userRole);
@@ -61,6 +74,50 @@ public class UserRoleEntity extends BaseEntity {
         if (!isDeleted()) {
             softDelete(now);
         }
+    }
+
+    public Optional<UserEntity> findUser() {
+        return Optional.ofNullable(user);
+    }
+
+    public Optional<RoleEntity> findRole() {
+        return Optional.ofNullable(role);
+    }
+
+    public Optional<UserEntity> findGrantedByUser() {
+        return Optional.ofNullable(grantedByUser);
+    }
+
+    public boolean isUserLoaded() {
+        return user != null;
+    }
+
+    public boolean isRoleLoaded() {
+        return role != null;
+    }
+
+    public void attachUser(UserEntity loaded) {
+        Objects.requireNonNull(loaded, "loaded");
+        if (!loaded.getId().equals(userId)) {
+            throw new IllegalArgumentException("User " + loaded.getId() + " does not belong to this user role");
+        }
+        this.user = loaded;
+    }
+
+    public void attachRole(RoleEntity loaded) {
+        Objects.requireNonNull(loaded, "loaded");
+        if (!loaded.getCode().equals(roleCode)) {
+            throw new IllegalArgumentException("Role " + loaded.getCode() + " does not belong to this user role");
+        }
+        this.role = loaded;
+    }
+
+    public void attachGrantedByUser(UserEntity loaded) {
+        Objects.requireNonNull(loaded, "loaded");
+        if (!loaded.getId().equals(grantedBy)) {
+            throw new IllegalArgumentException("User " + loaded.getId() + " did not grant this role");
+        }
+        this.grantedByUser = loaded;
     }
 
     public boolean isActive() {

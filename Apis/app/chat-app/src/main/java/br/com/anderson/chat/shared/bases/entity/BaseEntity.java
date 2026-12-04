@@ -1,7 +1,5 @@
 package br.com.anderson.chat.shared.bases.entity;
 
-import lombok.AllArgsConstructor;
-import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 import org.jspecify.annotations.Nullable;
 
@@ -10,40 +8,60 @@ import java.util.Objects;
 import java.util.UUID;
 
 @SuperBuilder
-@NoArgsConstructor
-@AllArgsConstructor
 public abstract class BaseEntity {
 
     protected UUID id;
 
-    protected Long version;
+    protected long version;
 
     protected OffsetDateTime createdAt;
 
     protected OffsetDateTime updatedAt;
 
-    @Nullable
-    protected OffsetDateTime deletedAt;
+    protected @Nullable OffsetDateTime deletedAt;
+
+    protected void touch(OffsetDateTime now) {
+        this.updatedAt = Objects.requireNonNull(now, "now");
+    }
+
+    protected void softDelete(OffsetDateTime now) {
+        Objects.requireNonNull(now, "now");
+        this.deletedAt = now;
+        this.updatedAt = now;
+    }
+
+    protected void restoreDeleted(OffsetDateTime now) {
+        Objects.requireNonNull(now, "now");
+        this.deletedAt = null;
+        this.updatedAt = now;
+    }
+
+    public void incrementVersion() {
+        this.version++;
+    }
 
     public boolean isDeleted() {
         return this.deletedAt != null;
     }
 
-    public void markAsDeleted() {
-        this.deletedAt = OffsetDateTime.now();
+    public UUID getId() {
+        return id;
     }
 
-    public void restore() {
-        this.deletedAt = null;
-        this.updatedAt = OffsetDateTime.now();
+    public long getVersion() {
+        return version;
     }
 
-    public void touch() {
-        this.updatedAt = OffsetDateTime.now();
+    public OffsetDateTime getCreatedAt() {
+        return createdAt;
     }
 
-    public void incrementVersion() {
-        this.version = (this.version == null) ? 1L : this.version + 1L;
+    public OffsetDateTime getUpdatedAt() {
+        return updatedAt;
+    }
+
+    public @Nullable OffsetDateTime getDeletedAt() {
+        return deletedAt;
     }
 
     @Override
@@ -51,51 +69,11 @@ public abstract class BaseEntity {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
         BaseEntity that = (BaseEntity) o;
-        return id != null && Objects.equals(id, that.id);
+        return Objects.equals(id, that.id);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(id);
-    }
-
-    public UUID getId() {
-        return id;
-    }
-
-    public void setId(UUID id) {
-        this.id = id;
-    }
-
-    public Long getVersion() {
-        return version;
-    }
-
-    public void setVersion(Long version) {
-        this.version = version;
-    }
-
-    public OffsetDateTime getCreatedAt() {
-        return createdAt;
-    }
-
-    public void setCreatedAt(OffsetDateTime createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    public OffsetDateTime getUpdatedAt() {
-        return updatedAt;
-    }
-
-    public void setUpdatedAt(OffsetDateTime updatedAt) {
-        this.updatedAt = updatedAt;
-    }
-
-    public @Nullable OffsetDateTime getDeletedAt() {
-        return deletedAt;
-    }
-
-    public void setDeletedAt(@Nullable OffsetDateTime deletedAt) {
-        this.deletedAt = deletedAt;
+        return Objects.hashCode(id);
     }
 }
