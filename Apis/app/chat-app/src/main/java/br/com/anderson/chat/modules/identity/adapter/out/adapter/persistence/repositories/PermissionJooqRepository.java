@@ -18,6 +18,7 @@ import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.jooq.Field;
 import org.jooq.impl.DSL;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Repository;
 
@@ -147,7 +148,7 @@ public class PermissionJooqRepository extends AbstractJooqRepository<Permissions
     }
 
     @Override
-    public boolean softDeleteById(UUID id, long expectedVersion) {
+    public boolean softDeleteById(@NonNull UUID id, long expectedVersion) {
         Objects.requireNonNull(id, "id");
         OffsetDateTime now = now();
         return dsl.update(PERMISSIONS)
