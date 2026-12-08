@@ -1,60 +1,71 @@
 package br.com.anderson.chat.shared.bases.repository;
 
-
 import br.com.anderson.chat.shared.bases.entity.BaseEntity;
+import br.com.anderson.chat.shared.bases.filter.FilterBaseDTO;
+import br.com.anderson.chat.shared.bases.repository.enums.RestoreOutcomeEnum;
+import br.com.anderson.chat.shared.bases.repository.enums.SoftDeleteOutcomeEnum;
+import br.com.anderson.chat.shared.page.Page;
+import br.com.anderson.chat.shared.result.Result;
+import org.jspecify.annotations.NonNull;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 
-public interface GenericRepository<T extends BaseEntity, ID> {
-
-    T save(T entity);
-
-    List<T> findAll();
+public interface GenericRepository<T extends BaseEntity, F extends FilterBaseDTO> {
 
     T insert(T entity);
 
-    int deleteById(ID id);
+    boolean insertIfAbsent(T entity);
 
-    int deleteById(ID id, long expectedVersion);
+    List<T> insertAll(Collection<T> entities);
 
-    int deleteAll();
+    T update(T entity);
 
-    int deleteAllById(List<ID> ids);
+    List<T> updateAll(Collection<T> entities);
 
-    // =========================================================
-    // RESTORE & FORCE DELETE
-    // =========================================================
+    Optional<T> findById(@NonNull UUID id);
 
-    int restoreById(ID id);
+    Optional<T> findByIdWithDeleted(@NonNull UUID id);
 
-    int restoreAllByIds(List<ID> ids);
+    Optional<T> findByIdForUpdate(@NonNull UUID id);
 
-    int deleteForceById(ID id);
+    Optional<T> findByIdAndVersionForUpdate(@NonNull UUID id, long version);
 
-    int deleteAllForceById(List<ID> ids);
+    Optional<Long> findVersionById(@NonNull UUID id);
 
-    // =========================================================
-    // READ
-    // =========================================================
+    Map<UUID, T> findAllByIds(Collection<UUID> ids);
 
-    Optional<T> findById(ID id);
+    Set<UUID> findMissingIds(Collection<UUID> ids);
 
-    Optional<T> findByIdForUpdate(ID id);
+    Result<Page<T>> search(F filter);
 
-    boolean existsById(ID id);
+    long count(F filter);
 
-    long count();
+    long countDeleted();
 
-    List<T> insertAll(List<T> entities);
+    boolean existsById(@NonNull UUID id);
 
-    List<T> saveAll(List<T> entities);
+    boolean existsByIdWithDeleted(@NonNull UUID id);
 
-    long countWithDeleted();
+    boolean existsAllByIds(Collection<UUID> ids);
 
-    boolean existsAllByIds(List<ID> ids);
+    boolean softDeleteById(@NonNull UUID id, long expectedVersion);
 
-    List<T> findAllDeleted();
+    SoftDeleteOutcomeEnum softDeleteByIdWithOutcome(@NonNull UUID id, long expectedVersion);
 
-    Optional<T> findByIdWithDeleted(ID id);
+    int softDeleteAllByIds(Collection<UUID> ids);
+
+    boolean restoreById(@NonNull UUID id, long expectedVersion);
+
+    RestoreOutcomeEnum restoreByIdWithOutcome(@NonNull UUID id, long expectedVersion);
+
+    int restoreAllByIds(Collection<UUID> ids);
+
+    boolean forceDeleteById(UUID id);
+
+    int forceDeleteAllByIds(Collection<UUID> ids);
 }
