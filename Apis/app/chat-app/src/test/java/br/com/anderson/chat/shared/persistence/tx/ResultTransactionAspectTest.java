@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import br.com.anderson.chat.modules.identity.domain.entity.UserEntity;
-import br.com.anderson.chat.modules.identity.port.out.UserRepository;
+import br.com.anderson.chat.modules.identity.port.out.repositories.UserRepository;
 import br.com.anderson.chat.shared.result.Result;
 import br.com.anderson.chat.support.BaseRepositoryTest;
 import org.junit.jupiter.api.Test;

@@ -7,7 +7,7 @@ import br.com.anderson.chat.modules.identity.adapter.out.adapter.persistence.map
 import br.com.anderson.chat.modules.identity.application.dto.user.filter.UserFilterDTO;
 import br.com.anderson.chat.modules.identity.domain.entity.UserEntity;
 import br.com.anderson.chat.modules.identity.domain.enums.UserStatusEnum;
-import br.com.anderson.chat.modules.identity.port.out.UserRepository;
+import br.com.anderson.chat.modules.identity.port.out.repositories.UserRepository;
 import br.com.anderson.chat.shared.persistence.AbstractJooqRepository;
 import br.com.anderson.chat.shared.persistence.JooqFilterSupport;
 import br.com.anderson.chat.shared.persistence.JooqMatchSupport;

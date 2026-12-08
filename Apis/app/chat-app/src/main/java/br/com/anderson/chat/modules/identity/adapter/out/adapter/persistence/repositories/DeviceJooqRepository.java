@@ -10,7 +10,7 @@ import br.com.anderson.chat.modules.identity.domain.entity.DeviceEntity;
 import br.com.anderson.chat.modules.identity.domain.enums.UserStatusEnum;
 import br.com.anderson.chat.modules.identity.domain.enums.device.DevicePlatformEnum;
 import br.com.anderson.chat.modules.identity.domain.enums.device.PushProviderEnum;
-import br.com.anderson.chat.modules.identity.port.out.DeviceRepository;
+import br.com.anderson.chat.modules.identity.port.out.repositories.DeviceRepository;
 import br.com.anderson.chat.shared.persistence.AbstractJooqRepository;
 import br.com.anderson.chat.shared.persistence.JooqFilterSupport;
 import br.com.anderson.chat.shared.persistence.JooqMatchSupport;

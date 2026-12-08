@@ -9,7 +9,7 @@ import br.com.anderson.chat.modules.identity.application.dto.user.criteria.UserC
 import br.com.anderson.chat.modules.identity.domain.entity.RefreshTokenEntity;
 import br.com.anderson.chat.modules.identity.domain.enums.RefreshTokenRevokedReasonEnum;
 import br.com.anderson.chat.modules.identity.domain.enums.UserStatusEnum;
-import br.com.anderson.chat.modules.identity.port.out.RefreshTokenRepository;
+import br.com.anderson.chat.modules.identity.port.out.repositories.RefreshTokenRepository;
 import br.com.anderson.chat.shared.page.SortOrder;
 import br.com.anderson.chat.shared.persistence.AbstractJooqRepository;
 import br.com.anderson.chat.shared.persistence.JooqFilterSupport;
@@ -49,6 +49,23 @@ public class RefreshTokenJooqRepository
                 REFRESH_TOKENS.ID, REFRESH_TOKENS.VERSION, REFRESH_TOKENS.CREATED_AT,
                 REFRESH_TOKENS.UPDATED_AT, REFRESH_TOKENS.DELETED_AT), clock);
         this.mapper = Objects.requireNonNull(mapper, "mapper");
+    }
+
+    @Override
+    public int revokeAllByUserIdExceptDevice(UUID userId, UUID exceptDeviceId, RefreshTokenRevokedReasonEnum reason) {
+        Objects.requireNonNull(userId, "userId");
+        Objects.requireNonNull(exceptDeviceId, "exceptDeviceId");
+        Objects.requireNonNull(reason, "reason");
+        OffsetDateTime now = now();
+        return dsl.update(REFRESH_TOKENS)
+                .set(REFRESH_TOKENS.REVOKED_AT, now)
+                .set(REFRESH_TOKENS.REVOKED_REASON, reason.dbValue())
+                .set(REFRESH_TOKENS.UPDATED_AT, now)
+                .set(REFRESH_TOKENS.VERSION, REFRESH_TOKENS.VERSION.plus(1L))
+                .where(REFRESH_TOKENS.USER_ID.eq(userId))
+                .and(REFRESH_TOKENS.DEVICE_ID.ne(exceptDeviceId))
+                .and(REFRESH_TOKENS.REVOKED_AT.isNull())
+                .execute();
     }
 
     @Override

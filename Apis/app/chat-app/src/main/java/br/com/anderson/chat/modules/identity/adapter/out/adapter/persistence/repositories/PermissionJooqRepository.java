@@ -8,7 +8,7 @@ import static br.com.anderson.chat.shared.persistence.jooq.generated.Tables.USER
 import br.com.anderson.chat.modules.identity.adapter.out.adapter.persistence.mapper.PermissionPersistenceMapper;
 import br.com.anderson.chat.modules.identity.application.dto.permission.filter.PermissionFilterDTO;
 import br.com.anderson.chat.modules.identity.domain.entity.PermissionEntity;
-import br.com.anderson.chat.modules.identity.port.out.PermissionRepository;
+import br.com.anderson.chat.modules.identity.port.out.repositories.PermissionRepository;
 import br.com.anderson.chat.shared.page.SortOrder;
 import br.com.anderson.chat.shared.persistence.AbstractJooqRepository;
 import br.com.anderson.chat.shared.persistence.JooqFilterSupport;

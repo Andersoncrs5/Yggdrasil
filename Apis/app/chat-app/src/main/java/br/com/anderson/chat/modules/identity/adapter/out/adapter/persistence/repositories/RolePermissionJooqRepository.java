@@ -12,9 +12,9 @@ import br.com.anderson.chat.modules.identity.application.dto.rolepermission.filt
 import br.com.anderson.chat.modules.identity.domain.entity.PermissionEntity;
 import br.com.anderson.chat.modules.identity.domain.entity.RoleEntity;
 import br.com.anderson.chat.modules.identity.domain.entity.RolePermissionEntity;
-import br.com.anderson.chat.modules.identity.port.out.PermissionRepository;
-import br.com.anderson.chat.modules.identity.port.out.RolePermissionRepository;
-import br.com.anderson.chat.modules.identity.port.out.RoleRepository;
+import br.com.anderson.chat.modules.identity.port.out.repositories.PermissionRepository;
+import br.com.anderson.chat.modules.identity.port.out.repositories.RolePermissionRepository;
+import br.com.anderson.chat.modules.identity.port.out.repositories.RoleRepository;
 import br.com.anderson.chat.shared.page.Page;
 import br.com.anderson.chat.shared.persistence.AbstractJooqRepository;
 import br.com.anderson.chat.shared.persistence.JooqFilterSupport;

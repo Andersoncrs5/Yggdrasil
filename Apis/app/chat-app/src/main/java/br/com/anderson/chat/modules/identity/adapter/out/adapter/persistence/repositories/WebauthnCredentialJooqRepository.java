@@ -8,7 +8,7 @@ import br.com.anderson.chat.modules.identity.application.dto.user.criteria.UserC
 import br.com.anderson.chat.modules.identity.application.dto.webauthn.filter.WebauthnCredentialFilterDTO;
 import br.com.anderson.chat.modules.identity.domain.entity.WebauthnCredentialEntity;
 import br.com.anderson.chat.modules.identity.domain.enums.UserStatusEnum;
-import br.com.anderson.chat.modules.identity.port.out.WebauthnCredentialRepository;
+import br.com.anderson.chat.modules.identity.port.out.repositories.WebauthnCredentialRepository;
 import br.com.anderson.chat.shared.page.SortOrder;
 import br.com.anderson.chat.shared.persistence.AbstractJooqRepository;
 import br.com.anderson.chat.shared.persistence.JooqFilterSupport;

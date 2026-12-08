@@ -13,9 +13,9 @@ import br.com.anderson.chat.modules.identity.domain.entity.RoleEntity;
 import br.com.anderson.chat.modules.identity.domain.entity.UserEntity;
 import br.com.anderson.chat.modules.identity.domain.entity.UserRoleEntity;
 import br.com.anderson.chat.modules.identity.domain.enums.UserStatusEnum;
-import br.com.anderson.chat.modules.identity.port.out.RoleRepository;
-import br.com.anderson.chat.modules.identity.port.out.UserRepository;
-import br.com.anderson.chat.modules.identity.port.out.UserRoleRepository;
+import br.com.anderson.chat.modules.identity.port.out.repositories.RoleRepository;
+import br.com.anderson.chat.modules.identity.port.out.repositories.UserRepository;
+import br.com.anderson.chat.modules.identity.port.out.repositories.UserRoleRepository;
 import br.com.anderson.chat.shared.page.Page;
 import br.com.anderson.chat.shared.page.SortOrder;
 import br.com.anderson.chat.shared.persistence.AbstractJooqRepository;
@@ -98,6 +98,17 @@ public class UserRoleJooqRepository
                 .orderBy(USER_ROLES.GRANTED_AT.asc(), USER_ROLES.ROLE_CODE.asc())
                 .fetch()
                 .map(this::toEntity);
+    }
+
+    @Override
+    public List<String> findActiveRoleCodesByUserId(UUID userId) {
+        Objects.requireNonNull(userId, "userId");
+        return dsl.select(USER_ROLES.ROLE_CODE)
+                .from(USER_ROLES)
+                .where(USER_ROLES.USER_ID.eq(userId))
+                .and(USER_ROLES.DELETED_AT.isNull())
+                .orderBy(USER_ROLES.ROLE_CODE.asc())
+                .fetch(USER_ROLES.ROLE_CODE);
     }
 
     @Override
