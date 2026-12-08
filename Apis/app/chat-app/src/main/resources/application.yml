@@ -73,6 +73,11 @@ logging:
       console: ecs
 
 chat:
+  identity:
+    access-token:
+      issuer: yggdrasil
+      ttl: 15m
+      secret: ${JWT_SECRET}
   node-id: ${HOSTNAME:local-node}
   security:
     jwt:
