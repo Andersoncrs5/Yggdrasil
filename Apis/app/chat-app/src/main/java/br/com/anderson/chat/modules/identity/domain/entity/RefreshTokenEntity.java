@@ -12,13 +12,6 @@ import java.time.OffsetDateTime;
 import java.util.Objects;
 import java.util.UUID;
 
-/**
- * Refresh token opaco com rotação e detecção de reuso (tabela refresh_tokens).
- * Só o SHA-256 do token é guardado.
- *
- * <p>Família: todos os tokens de uma mesma sessão (login -> rotações). Reuso de um token
- * já rotacionado revoga a família inteira.
- */
 @Getter
 @SuperBuilder
 public class RefreshTokenEntity extends BaseEntity {
@@ -33,16 +26,13 @@ public class RefreshTokenEntity extends BaseEntity {
         REUSED
     }
 
-    // ---------------------------------------------------------------------------------
-    // Estado
-    // ---------------------------------------------------------------------------------
-
     private UUID userId;
     private UUID deviceId;
     private UUID familyId;
     private byte[] tokenHash;
     private OffsetDateTime issuedAt;
     private OffsetDateTime expiresAt;
+    private OffsetDateTime familyExpiresAt;
     private @Nullable OffsetDateTime rotatedAt;
     private @Nullable UUID replacedBy;
     private @Nullable OffsetDateTime revokedAt;
@@ -53,8 +43,14 @@ public class RefreshTokenEntity extends BaseEntity {
                                                     UUID deviceId,
                                                     byte[] tokenHash,
                                                     Duration ttl,
+                                                    Duration maxFamilyLifetime,
                                                     OffsetDateTime now) {
-        return issue(id, userId, deviceId, id, tokenHash, ttl, now);
+        Objects.requireNonNull(maxFamilyLifetime, "maxFamilyLifetime");
+        Objects.requireNonNull(now, "now");
+        if (maxFamilyLifetime.isZero() || maxFamilyLifetime.isNegative()) {
+            throw new IllegalArgumentException("maxFamilyLifetime must be positive");
+        }
+        return issue(id, userId, deviceId, id, tokenHash, ttl, now.plus(maxFamilyLifetime), now);
     }
 
     private static RefreshTokenEntity issue(UUID id,
@@ -63,6 +59,7 @@ public class RefreshTokenEntity extends BaseEntity {
                                             UUID familyId,
                                             byte[] tokenHash,
                                             Duration ttl,
+                                            OffsetDateTime familyExpiresAt,
                                             OffsetDateTime now) {
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(userId, "userId");
@@ -70,6 +67,7 @@ public class RefreshTokenEntity extends BaseEntity {
         Objects.requireNonNull(familyId, "familyId");
         Objects.requireNonNull(tokenHash, "tokenHash");
         Objects.requireNonNull(ttl, "ttl");
+        Objects.requireNonNull(familyExpiresAt, "familyExpiresAt");
         Objects.requireNonNull(now, "now");
 
         if (tokenHash.length != TOKEN_HASH_LENGTH) {
@@ -78,6 +76,12 @@ public class RefreshTokenEntity extends BaseEntity {
         if (ttl.isZero() || ttl.isNegative()) {
             throw new IllegalArgumentException("ttl must be positive");
         }
+        if (!now.isBefore(familyExpiresAt)) {
+            throw new IllegalArgumentException("family has already expired");
+        }
+
+        OffsetDateTime slidingExpiry = now.plus(ttl);
+        OffsetDateTime expiresAt = slidingExpiry.isBefore(familyExpiresAt) ? slidingExpiry : familyExpiresAt;
 
         return RefreshTokenEntity.builder()
                 .id(id)
@@ -89,7 +93,8 @@ public class RefreshTokenEntity extends BaseEntity {
                 .familyId(familyId)
                 .tokenHash(tokenHash.clone())
                 .issuedAt(now)
-                .expiresAt(now.plus(ttl))
+                .expiresAt(expiresAt)
+                .familyExpiresAt(familyExpiresAt)
                 .build();
     }
 
@@ -131,7 +136,7 @@ public class RefreshTokenEntity extends BaseEntity {
             return Result.unauthorized("Refresh token is not valid");
         }
 
-        RefreshTokenEntity successor = issue(successorId, userId, deviceId, familyId, successorHash, ttl, now);
+        RefreshTokenEntity successor = issue(successorId, userId, deviceId, familyId, successorHash, ttl, familyExpiresAt, now);
 
         this.rotatedAt = now;
         this.replacedBy = successorId;

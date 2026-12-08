@@ -40,6 +40,7 @@ import java.util.UUID;
 public class IdentityTestFixtures {
 
     public static final Duration REFRESH_TOKEN_TTL = Duration.ofDays(30);
+    public static final Duration REFRESH_TOKEN_FAMILY_LIFETIME = Duration.ofDays(90);
 
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
@@ -236,8 +237,16 @@ public class IdentityTestFixtures {
     }
 
     public RefreshTokenEntity newRefreshToken(UUID userId, UUID deviceId, OffsetDateTime issuedAt) {
+        return newRefreshToken(userId, deviceId, issuedAt, REFRESH_TOKEN_TTL, REFRESH_TOKEN_FAMILY_LIFETIME);
+    }
+
+    public RefreshTokenEntity newRefreshToken(UUID userId,
+                                              UUID deviceId,
+                                              OffsetDateTime issuedAt,
+                                              Duration ttl,
+                                              Duration familyLifetime) {
         return RefreshTokenEntity.issueNewFamily(
-                UUID.randomUUID(), userId, deviceId, RandomData.bytes(32), REFRESH_TOKEN_TTL, issuedAt);
+                UUID.randomUUID(), userId, deviceId, RandomData.bytes(32), ttl, familyLifetime, issuedAt);
     }
 
     public RefreshTokenEntity createRefreshToken() {
@@ -248,6 +257,10 @@ public class IdentityTestFixtures {
 
     public RefreshTokenEntity createRefreshToken(UUID userId, UUID deviceId) {
         return persistRefreshToken(newRefreshToken(userId, deviceId, now()));
+    }
+
+    public RefreshTokenEntity createRefreshToken(UUID userId, UUID deviceId, Duration ttl, Duration familyLifetime) {
+        return persistRefreshToken(newRefreshToken(userId, deviceId, now(), ttl, familyLifetime));
     }
 
     public RefreshTokenEntity createExpiredRefreshToken(UUID userId, UUID deviceId) {

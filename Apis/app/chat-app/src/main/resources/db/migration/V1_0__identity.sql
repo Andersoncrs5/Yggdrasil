@@ -59,21 +59,22 @@ CREATE INDEX ix_devices_user ON devices (user_id);
 
 
 CREATE TABLE refresh_tokens (
-    id              uuid          NOT NULL,
-    user_id         uuid          NOT NULL,
-    device_id       uuid          NOT NULL,
-    family_id       uuid          NOT NULL,           -- todos os tokens de uma mesma cadeia de rotação
-    token_hash      bytea         NOT NULL,           -- SHA-256 do token; o token em si nunca é salvo
-    issued_at       timestamptz   NOT NULL DEFAULT now(),
-    expires_at      timestamptz   NOT NULL,
-    rotated_at      timestamptz,
-    replaced_by     uuid,
-    revoked_at      timestamptz,
-    revoked_reason  varchar(32),
-    created_at      timestamptz   NOT NULL DEFAULT now(),
-    updated_at      timestamptz   NOT NULL DEFAULT now(),
-    deleted_at      timestamptz,
-    version         bigint        NOT NULL DEFAULT 0,
+    id                 uuid          NOT NULL,
+    user_id            uuid          NOT NULL,
+    device_id          uuid          NOT NULL,
+    family_id          uuid          NOT NULL,
+    token_hash         bytea         NOT NULL,
+    issued_at          timestamptz   NOT NULL DEFAULT now(),
+    expires_at         timestamptz   NOT NULL,
+    family_expires_at  timestamptz   NOT NULL,
+    rotated_at         timestamptz,
+    replaced_by        uuid,
+    revoked_at         timestamptz,
+    revoked_reason     varchar(32),
+    created_at         timestamptz   NOT NULL DEFAULT now(),
+    updated_at         timestamptz   NOT NULL DEFAULT now(),
+    deleted_at         timestamptz,
+    version            bigint        NOT NULL DEFAULT 0,
 
     CONSTRAINT pk_refresh_tokens PRIMARY KEY (id),
     CONSTRAINT fk_refresh_tokens_user   FOREIGN KEY (user_id)   REFERENCES users (id),
@@ -82,7 +83,8 @@ CREATE TABLE refresh_tokens (
         revoked_reason IS NULL OR
         revoked_reason IN ('LOGOUT', 'REUSE_DETECTED', 'DEVICE_REVOKED', 'ADMIN', 'PASSWORD_CHANGE')
     ),
-    CONSTRAINT ck_refresh_tokens_expiry CHECK (expires_at > issued_at)
+    CONSTRAINT ck_refresh_tokens_expiry        CHECK (expires_at > issued_at),
+    CONSTRAINT ck_refresh_tokens_family_expiry CHECK (expires_at <= family_expires_at)
 );
 
 CREATE UNIQUE INDEX uq_refresh_tokens_hash   ON refresh_tokens (token_hash);

@@ -3,17 +3,17 @@ package br.com.anderson.chat.modules.identity.domain.entity;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.time.Duration;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
-import java.util.Arrays;
-import java.util.UUID;
-
 import br.com.anderson.chat.modules.identity.domain.entity.RefreshTokenEntity.State;
 import br.com.anderson.chat.modules.identity.domain.enums.RefreshTokenRevokedReasonEnum;
 import br.com.anderson.chat.shared.result.Result;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+
+import java.time.Duration;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.Arrays;
+import java.util.UUID;
 
 class RefreshTokenEntityTest {
 
@@ -23,6 +23,7 @@ class RefreshTokenEntityTest {
     private static final UUID DEVICE_ID = UUID.fromString("00000000-0000-0000-0000-0000000000d1");
     private static final OffsetDateTime T0 = OffsetDateTime.of(2026, 12, 1, 10, 0, 0, 0, ZoneOffset.UTC);
     private static final Duration TTL = Duration.ofDays(30);
+    private static final Duration FAMILY_LIFETIME = Duration.ofDays(90);
     private static final Duration GRACE = Duration.ofSeconds(10);
 
     private static byte[] hash(int seed) {
@@ -32,40 +33,54 @@ class RefreshTokenEntityTest {
     }
 
     private static RefreshTokenEntity newToken() {
-        return RefreshTokenEntity.issueNewFamily(TOKEN_ID, USER_ID, DEVICE_ID, hash(1), TTL, T0);
+        return RefreshTokenEntity.issueNewFamily(TOKEN_ID, USER_ID, DEVICE_ID, hash(1), TTL, FAMILY_LIFETIME, T0);
     }
 
     @Nested
-    class Emissao {
+    class Issuing {
 
         @Test
-        void abreFamiliaComOProprioId() {
+        void opensAFamilyWithItsOwnId() {
             RefreshTokenEntity token = newToken();
 
             assertThat(token.getFamilyId()).isEqualTo(TOKEN_ID);
             assertThat(token.getIssuedAt()).isEqualTo(T0);
             assertThat(token.getCreatedAt()).isEqualTo(T0);
             assertThat(token.getExpiresAt()).isEqualTo(T0.plus(TTL));
+            assertThat(token.getFamilyExpiresAt()).isEqualTo(T0.plus(FAMILY_LIFETIME));
             assertThat(token.getVersion()).isZero();
             assertThat(token.belongsTo(USER_ID, DEVICE_ID)).isTrue();
         }
 
         @Test
-        void hashPrecisaTer32Bytes() {
-            assertThatThrownBy(() -> RefreshTokenEntity.issueNewFamily(TOKEN_ID, USER_ID, DEVICE_ID, new byte[16], TTL, T0))
+        void hashMustHave32Bytes() {
+            assertThatThrownBy(() -> RefreshTokenEntity.issueNewFamily(
+                    TOKEN_ID, USER_ID, DEVICE_ID, new byte[16], TTL, FAMILY_LIFETIME, T0))
                     .isInstanceOf(IllegalArgumentException.class);
         }
 
         @Test
-        void ttlPrecisaSerPositivo() {
-            assertThatThrownBy(() -> RefreshTokenEntity.issueNewFamily(TOKEN_ID, USER_ID, DEVICE_ID, hash(1), Duration.ZERO, T0))
+        void ttlMustBePositive() {
+            assertThatThrownBy(() -> RefreshTokenEntity.issueNewFamily(
+                    TOKEN_ID, USER_ID, DEVICE_ID, hash(1), Duration.ZERO, FAMILY_LIFETIME, T0))
                     .isInstanceOf(IllegalArgumentException.class);
         }
 
         @Test
-        void hashECopiadoNaEntradaENaSaida() {
+        void familyLifetimeMustBePositive() {
+            assertThatThrownBy(() -> RefreshTokenEntity.issueNewFamily(
+                    TOKEN_ID, USER_ID, DEVICE_ID, hash(1), TTL, Duration.ZERO, T0))
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> RefreshTokenEntity.issueNewFamily(
+                    TOKEN_ID, USER_ID, DEVICE_ID, hash(1), TTL, Duration.ofDays(-1), T0))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+
+        @Test
+        void hashIsCopiedOnTheWayInAndOut() {
             byte[] original = hash(1);
-            RefreshTokenEntity token = RefreshTokenEntity.issueNewFamily(TOKEN_ID, USER_ID, DEVICE_ID, original, TTL, T0);
+            RefreshTokenEntity token = RefreshTokenEntity.issueNewFamily(
+                    TOKEN_ID, USER_ID, DEVICE_ID, original, TTL, FAMILY_LIFETIME, T0);
 
             original[0] = 9;
             token.getTokenHash()[1] = 9;
@@ -75,10 +90,61 @@ class RefreshTokenEntityTest {
     }
 
     @Nested
-    class Estado {
+    class FamilyLifetime {
 
         @Test
-        void validoAteExpirar() {
+        void firstTokenIsCappedWhenTheFamilyIsShorterThanTheTtl() {
+            RefreshTokenEntity token = RefreshTokenEntity.issueNewFamily(
+                    TOKEN_ID, USER_ID, DEVICE_ID, hash(1), TTL, Duration.ofDays(10), T0);
+
+            assertThat(token.getExpiresAt()).isEqualTo(T0.plusDays(10));
+            assertThat(token.getFamilyExpiresAt()).isEqualTo(T0.plusDays(10));
+        }
+
+        @Test
+        void successorInheritsTheFamilyDeadline() {
+            RefreshTokenEntity token = newToken();
+
+            RefreshTokenEntity successor = token.rotate(SUCCESSOR_ID, hash(2), TTL, T0.plusDays(1)).requireData();
+
+            assertThat(successor.getFamilyExpiresAt()).isEqualTo(token.getFamilyExpiresAt());
+            assertThat(successor.getExpiresAt()).isEqualTo(T0.plusDays(31));
+        }
+
+        @Test
+        void slidingRenewalsStopAtTheFamilyDeadline() {
+            RefreshTokenEntity first = newToken();
+            RefreshTokenEntity second = first.rotate(UUID.randomUUID(), hash(2), TTL, T0.plusDays(29)).requireData();
+            RefreshTokenEntity third = second.rotate(UUID.randomUUID(), hash(3), TTL, T0.plusDays(58)).requireData();
+            RefreshTokenEntity fourth = third.rotate(UUID.randomUUID(), hash(4), TTL, T0.plusDays(87)).requireData();
+
+            assertThat(second.getExpiresAt()).isEqualTo(T0.plusDays(59));
+            assertThat(third.getExpiresAt()).isEqualTo(T0.plusDays(88));
+            assertThat(fourth.getExpiresAt()).isEqualTo(T0.plus(FAMILY_LIFETIME));
+            assertThat(fourth.getExpiresAt()).isBeforeOrEqualTo(fourth.getFamilyExpiresAt());
+        }
+
+        @Test
+        void familyEndsWhenItsDeadlineIsReached() {
+            RefreshTokenEntity first = newToken();
+            RefreshTokenEntity second = first.rotate(UUID.randomUUID(), hash(2), TTL, T0.plusDays(29)).requireData();
+            RefreshTokenEntity third = second.rotate(UUID.randomUUID(), hash(3), TTL, T0.plusDays(58)).requireData();
+            RefreshTokenEntity fourth = third.rotate(UUID.randomUUID(), hash(4), TTL, T0.plusDays(87)).requireData();
+
+            OffsetDateTime deadline = T0.plus(FAMILY_LIFETIME);
+
+            assertThat(fourth.stateAt(deadline.minusSeconds(1), GRACE)).isEqualTo(State.VALID);
+            assertThat(fourth.stateAt(deadline, GRACE)).isEqualTo(State.EXPIRED);
+            assertThat(fourth.rotate(UUID.randomUUID(), hash(5), TTL, deadline).getStatus()).isEqualTo(401);
+            assertThat(fourth.isRotated()).isFalse();
+        }
+    }
+
+    @Nested
+    class State_ {
+
+        @Test
+        void validUntilItExpires() {
             RefreshTokenEntity token = newToken();
 
             assertThat(token.stateAt(T0.plusDays(29), GRACE)).isEqualTo(State.VALID);
@@ -86,7 +152,7 @@ class RefreshTokenEntityTest {
         }
 
         @Test
-        void revogadoTemPrioridade() {
+        void revokedTakesPrecedence() {
             RefreshTokenEntity token = newToken();
             token.revoke(RefreshTokenRevokedReasonEnum.LOGOUT, T0.plusMinutes(1));
 
@@ -94,7 +160,7 @@ class RefreshTokenEntityTest {
         }
 
         @Test
-        void rotacionadoDentroDaJanelaECorridaForaEReuso() {
+        void rotatedIsRaceInsideTheWindowAndReuseOutside() {
             RefreshTokenEntity token = newToken();
             token.rotate(SUCCESSOR_ID, hash(2), TTL, T0);
 
@@ -103,7 +169,7 @@ class RefreshTokenEntityTest {
         }
 
         @Test
-        void semJanelaQualquerReapresentacaoEReuso() {
+        void withoutAWindowAnyReplayIsReuse() {
             RefreshTokenEntity token = newToken();
             token.rotate(SUCCESSOR_ID, hash(2), TTL, T0);
 
@@ -112,10 +178,10 @@ class RefreshTokenEntityTest {
     }
 
     @Nested
-    class Rotacao {
+    class Rotation {
 
         @Test
-        void geraSucessorNaMesmaFamilia() {
+        void createsASuccessorInTheSameFamily() {
             RefreshTokenEntity token = newToken();
             OffsetDateTime t1 = T0.plusDays(1);
 
@@ -132,7 +198,7 @@ class RefreshTokenEntityTest {
         }
 
         @Test
-        void naoRotacionaDuasVezes() {
+        void doesNotRotateTwice() {
             RefreshTokenEntity token = newToken();
             token.rotate(SUCCESSOR_ID, hash(2), TTL, T0);
 
@@ -140,22 +206,22 @@ class RefreshTokenEntityTest {
         }
 
         @Test
-        void naoRotacionaExpiradoNemRevogado() {
-            RefreshTokenEntity expirado = newToken();
-            RefreshTokenEntity revogado = newToken();
-            revogado.revoke(RefreshTokenRevokedReasonEnum.ADMIN, T0);
+        void doesNotRotateExpiredOrRevoked() {
+            RefreshTokenEntity expired = newToken();
+            RefreshTokenEntity revoked = newToken();
+            revoked.revoke(RefreshTokenRevokedReasonEnum.ADMIN, T0);
 
-            assertThat(expirado.rotate(SUCCESSOR_ID, hash(2), TTL, T0.plus(TTL)).getStatus()).isEqualTo(401);
-            assertThat(revogado.rotate(SUCCESSOR_ID, hash(2), TTL, T0.plusMinutes(1)).getStatus()).isEqualTo(401);
-            assertThat(expirado.isRotated()).isFalse();
+            assertThat(expired.rotate(SUCCESSOR_ID, hash(2), TTL, T0.plus(TTL)).getStatus()).isEqualTo(401);
+            assertThat(revoked.rotate(SUCCESSOR_ID, hash(2), TTL, T0.plusMinutes(1)).getStatus()).isEqualTo(401);
+            assertThat(expired.isRotated()).isFalse();
         }
     }
 
     @Nested
-    class Revogacao {
+    class Revocation {
 
         @Test
-        void revogarDuasVezesMantemAPrimeira() {
+        void revokingTwiceKeepsTheFirst() {
             RefreshTokenEntity token = newToken();
             token.revoke(RefreshTokenRevokedReasonEnum.LOGOUT, T0.plusMinutes(1));
 
@@ -166,13 +232,13 @@ class RefreshTokenEntityTest {
         }
 
         @Test
-        void reusoEIncidenteDeSeguranca() {
+        void reuseIsASecurityIncident() {
             assertThat(RefreshTokenRevokedReasonEnum.REUSE_DETECTED.isSecurityIncident()).isTrue();
             assertThat(RefreshTokenRevokedReasonEnum.LOGOUT.isSecurityIncident()).isFalse();
         }
 
         @Test
-        void motivoIdaEVoltaDoBanco() {
+        void reasonRoundTripsThroughTheDatabaseValue() {
             for (RefreshTokenRevokedReasonEnum reason : RefreshTokenRevokedReasonEnum.values()) {
                 assertThat(RefreshTokenRevokedReasonEnum.fromDbValue(reason.dbValue())).isEqualTo(reason);
             }
@@ -182,7 +248,7 @@ class RefreshTokenEntityTest {
     }
 
     @Test
-    void toStringNaoExpoeOHash() {
+    void toStringDoesNotExposeTheHash() {
         assertThat(newToken().toString()).doesNotContain("tokenHash");
     }
 }

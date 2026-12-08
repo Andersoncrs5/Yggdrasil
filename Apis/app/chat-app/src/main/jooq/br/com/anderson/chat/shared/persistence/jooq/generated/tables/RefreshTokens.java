@@ -99,6 +99,11 @@ public class RefreshTokens extends TableImpl<RefreshTokensRecord> {
     public final TableField<RefreshTokensRecord, OffsetDateTime> EXPIRES_AT = createField(DSL.name("expires_at"), SQLDataType.TIMESTAMPWITHTIMEZONE(6).nullable(false), this, "");
 
     /**
+     * The column <code>public.refresh_tokens.family_expires_at</code>.
+     */
+    public final TableField<RefreshTokensRecord, OffsetDateTime> FAMILY_EXPIRES_AT = createField(DSL.name("family_expires_at"), SQLDataType.TIMESTAMPWITHTIMEZONE(6).nullable(false), this, "");
+
+    /**
      * The column <code>public.refresh_tokens.rotated_at</code>.
      */
     public final TableField<RefreshTokensRecord, OffsetDateTime> ROTATED_AT = createField(DSL.name("rotated_at"), SQLDataType.TIMESTAMPWITHTIMEZONE(6), this, "");
@@ -248,6 +253,7 @@ public class RefreshTokens extends TableImpl<RefreshTokensRecord> {
     public List<Check<RefreshTokensRecord>> getChecks() {
         return Arrays.asList(
             Internal.createCheck(this, DSL.name("ck_refresh_tokens_expiry"), "((expires_at > issued_at))", true),
+            Internal.createCheck(this, DSL.name("ck_refresh_tokens_family_expiry"), "((expires_at <= family_expires_at))", true),
             Internal.createCheck(this, DSL.name("ck_refresh_tokens_reason"), "(((revoked_reason IS NULL) OR ((revoked_reason)::text = ANY ((ARRAY['LOGOUT'::character varying, 'REUSE_DETECTED'::character varying, 'DEVICE_REVOKED'::character varying, 'ADMIN'::character varying, 'PASSWORD_CHANGE'::character varying])::text[]))))", true)
         );
     }

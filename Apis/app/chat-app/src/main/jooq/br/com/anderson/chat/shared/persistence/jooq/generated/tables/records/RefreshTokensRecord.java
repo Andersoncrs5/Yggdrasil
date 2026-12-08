@@ -120,115 +120,129 @@ public class RefreshTokensRecord extends UpdatableRecordImpl<RefreshTokensRecord
     }
 
     /**
+     * Setter for <code>public.refresh_tokens.family_expires_at</code>.
+     */
+    public void setFamilyExpiresAt(OffsetDateTime value) {
+        set(7, value);
+    }
+
+    /**
+     * Getter for <code>public.refresh_tokens.family_expires_at</code>.
+     */
+    public OffsetDateTime getFamilyExpiresAt() {
+        return (OffsetDateTime) get(7);
+    }
+
+    /**
      * Setter for <code>public.refresh_tokens.rotated_at</code>.
      */
     public void setRotatedAt(OffsetDateTime value) {
-        set(7, value);
+        set(8, value);
     }
 
     /**
      * Getter for <code>public.refresh_tokens.rotated_at</code>.
      */
     public OffsetDateTime getRotatedAt() {
-        return (OffsetDateTime) get(7);
+        return (OffsetDateTime) get(8);
     }
 
     /**
      * Setter for <code>public.refresh_tokens.replaced_by</code>.
      */
     public void setReplacedBy(UUID value) {
-        set(8, value);
+        set(9, value);
     }
 
     /**
      * Getter for <code>public.refresh_tokens.replaced_by</code>.
      */
     public UUID getReplacedBy() {
-        return (UUID) get(8);
+        return (UUID) get(9);
     }
 
     /**
      * Setter for <code>public.refresh_tokens.revoked_at</code>.
      */
     public void setRevokedAt(OffsetDateTime value) {
-        set(9, value);
+        set(10, value);
     }
 
     /**
      * Getter for <code>public.refresh_tokens.revoked_at</code>.
      */
     public OffsetDateTime getRevokedAt() {
-        return (OffsetDateTime) get(9);
+        return (OffsetDateTime) get(10);
     }
 
     /**
      * Setter for <code>public.refresh_tokens.revoked_reason</code>.
      */
     public void setRevokedReason(String value) {
-        set(10, value);
+        set(11, value);
     }
 
     /**
      * Getter for <code>public.refresh_tokens.revoked_reason</code>.
      */
     public String getRevokedReason() {
-        return (String) get(10);
+        return (String) get(11);
     }
 
     /**
      * Setter for <code>public.refresh_tokens.created_at</code>.
      */
     public void setCreatedAt(OffsetDateTime value) {
-        set(11, value);
+        set(12, value);
     }
 
     /**
      * Getter for <code>public.refresh_tokens.created_at</code>.
      */
     public OffsetDateTime getCreatedAt() {
-        return (OffsetDateTime) get(11);
+        return (OffsetDateTime) get(12);
     }
 
     /**
      * Setter for <code>public.refresh_tokens.updated_at</code>.
      */
     public void setUpdatedAt(OffsetDateTime value) {
-        set(12, value);
+        set(13, value);
     }
 
     /**
      * Getter for <code>public.refresh_tokens.updated_at</code>.
      */
     public OffsetDateTime getUpdatedAt() {
-        return (OffsetDateTime) get(12);
+        return (OffsetDateTime) get(13);
     }
 
     /**
      * Setter for <code>public.refresh_tokens.deleted_at</code>.
      */
     public void setDeletedAt(OffsetDateTime value) {
-        set(13, value);
+        set(14, value);
     }
 
     /**
      * Getter for <code>public.refresh_tokens.deleted_at</code>.
      */
     public OffsetDateTime getDeletedAt() {
-        return (OffsetDateTime) get(13);
+        return (OffsetDateTime) get(14);
     }
 
     /**
      * Setter for <code>public.refresh_tokens.version</code>.
      */
     public void setVersion(Long value) {
-        set(14, value);
+        set(15, value);
     }
 
     /**
      * Getter for <code>public.refresh_tokens.version</code>.
      */
     public Long getVersion() {
-        return (Long) get(14);
+        return (Long) get(15);
     }
 
     // -------------------------------------------------------------------------
@@ -254,7 +268,7 @@ public class RefreshTokensRecord extends UpdatableRecordImpl<RefreshTokensRecord
     /**
      * Create a detached, initialised RefreshTokensRecord
      */
-    public RefreshTokensRecord(UUID id, UUID userId, UUID deviceId, UUID familyId, byte[] tokenHash, OffsetDateTime issuedAt, OffsetDateTime expiresAt, OffsetDateTime rotatedAt, UUID replacedBy, OffsetDateTime revokedAt, String revokedReason, OffsetDateTime createdAt, OffsetDateTime updatedAt, OffsetDateTime deletedAt, Long version) {
+    public RefreshTokensRecord(UUID id, UUID userId, UUID deviceId, UUID familyId, byte[] tokenHash, OffsetDateTime issuedAt, OffsetDateTime expiresAt, OffsetDateTime familyExpiresAt, OffsetDateTime rotatedAt, UUID replacedBy, OffsetDateTime revokedAt, String revokedReason, OffsetDateTime createdAt, OffsetDateTime updatedAt, OffsetDateTime deletedAt, Long version) {
         super(RefreshTokens.REFRESH_TOKENS);
 
         setId(id);
@@ -264,6 +278,7 @@ public class RefreshTokensRecord extends UpdatableRecordImpl<RefreshTokensRecord
         setTokenHash(tokenHash);
         setIssuedAt(issuedAt);
         setExpiresAt(expiresAt);
+        setFamilyExpiresAt(familyExpiresAt);
         setRotatedAt(rotatedAt);
         setReplacedBy(replacedBy);
         setRevokedAt(revokedAt);
