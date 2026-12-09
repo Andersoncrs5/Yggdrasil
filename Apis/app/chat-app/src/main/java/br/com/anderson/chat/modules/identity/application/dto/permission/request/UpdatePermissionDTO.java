@@ -15,6 +15,10 @@ import jakarta.validation.constraints.Size;
 import org.jspecify.annotations.Nullable;
 
 public record UpdatePermissionDTO(
+        @NotNull
+        @Min(0)
+        Long version,
+
         @NotBlank
         @Size(max = NAME_MAX_LENGTH)
         String name,
