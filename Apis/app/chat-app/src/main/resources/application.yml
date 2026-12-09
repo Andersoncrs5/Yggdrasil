@@ -83,6 +83,12 @@ chat:
       issuer: yggdrasil
       ttl: 15m
       secret: ${JWT_SECRET}
+    refresh-token:
+      ttl: 30d
+      family-lifetime: 90d
+      reuse-grace-period: 30s
+      purge-retention: 7d
+      purge-batch-size: 1000
   node-id: ${HOSTNAME:local-node}
   security:
     jwt:
