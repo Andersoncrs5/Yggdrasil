@@ -64,73 +64,87 @@ public class WebauthnCredentialsRecord extends UpdatableRecordImpl<WebauthnCrede
     }
 
     /**
+     * Setter for <code>public.webauthn_credentials.registered_device_id</code>.
+     */
+    public void setRegisteredDeviceId(UUID value) {
+        set(3, value);
+    }
+
+    /**
+     * Getter for <code>public.webauthn_credentials.registered_device_id</code>.
+     */
+    public UUID getRegisteredDeviceId() {
+        return (UUID) get(3);
+    }
+
+    /**
      * Setter for <code>public.webauthn_credentials.public_key_cose</code>.
      */
     public void setPublicKeyCose(byte[] value) {
-        set(3, value);
+        set(4, value);
     }
 
     /**
      * Getter for <code>public.webauthn_credentials.public_key_cose</code>.
      */
     public byte[] getPublicKeyCose() {
-        return (byte[]) get(3);
+        return (byte[]) get(4);
     }
 
     /**
      * Setter for <code>public.webauthn_credentials.sign_count</code>.
      */
     public void setSignCount(Long value) {
-        set(4, value);
+        set(5, value);
     }
 
     /**
      * Getter for <code>public.webauthn_credentials.sign_count</code>.
      */
     public Long getSignCount() {
-        return (Long) get(4);
+        return (Long) get(5);
     }
 
     /**
      * Setter for <code>public.webauthn_credentials.aaguid</code>.
      */
     public void setAaguid(UUID value) {
-        set(5, value);
+        set(6, value);
     }
 
     /**
      * Getter for <code>public.webauthn_credentials.aaguid</code>.
      */
     public UUID getAaguid() {
-        return (UUID) get(5);
+        return (UUID) get(6);
     }
 
     /**
      * Setter for <code>public.webauthn_credentials.attestation_format</code>.
      */
     public void setAttestationFormat(String value) {
-        set(6, value);
+        set(7, value);
     }
 
     /**
      * Getter for <code>public.webauthn_credentials.attestation_format</code>.
      */
     public String getAttestationFormat() {
-        return (String) get(6);
+        return (String) get(7);
     }
 
     /**
      * Setter for <code>public.webauthn_credentials.attestation_object</code>.
      */
     public void setAttestationObject(byte[] value) {
-        set(7, value);
+        set(8, value);
     }
 
     /**
      * Getter for <code>public.webauthn_credentials.attestation_object</code>.
      */
     public byte[] getAttestationObject() {
-        return (byte[]) get(7);
+        return (byte[]) get(8);
     }
 
     /**
@@ -138,7 +152,7 @@ public class WebauthnCredentialsRecord extends UpdatableRecordImpl<WebauthnCrede
      * <code>public.webauthn_credentials.attestation_client_data_json</code>.
      */
     public void setAttestationClientDataJson(byte[] value) {
-        set(8, value);
+        set(9, value);
     }
 
     /**
@@ -146,147 +160,191 @@ public class WebauthnCredentialsRecord extends UpdatableRecordImpl<WebauthnCrede
      * <code>public.webauthn_credentials.attestation_client_data_json</code>.
      */
     public byte[] getAttestationClientDataJson() {
-        return (byte[]) get(8);
+        return (byte[]) get(9);
     }
 
     /**
      * Setter for <code>public.webauthn_credentials.transports</code>.
      */
     public void setTransports(String value) {
-        set(9, value);
+        set(10, value);
     }
 
     /**
      * Getter for <code>public.webauthn_credentials.transports</code>.
      */
     public String getTransports() {
-        return (String) get(9);
+        return (String) get(10);
+    }
+
+    /**
+     * Setter for
+     * <code>public.webauthn_credentials.authenticator_attachment</code>.
+     */
+    public void setAuthenticatorAttachment(String value) {
+        set(11, value);
+    }
+
+    /**
+     * Getter for
+     * <code>public.webauthn_credentials.authenticator_attachment</code>.
+     */
+    public String getAuthenticatorAttachment() {
+        return (String) get(11);
+    }
+
+    /**
+     * Setter for <code>public.webauthn_credentials.discoverable</code>.
+     */
+    public void setDiscoverable(Boolean value) {
+        set(12, value);
+    }
+
+    /**
+     * Getter for <code>public.webauthn_credentials.discoverable</code>.
+     */
+    public Boolean getDiscoverable() {
+        return (Boolean) get(12);
     }
 
     /**
      * Setter for <code>public.webauthn_credentials.uv_initialized</code>.
      */
     public void setUvInitialized(Boolean value) {
-        set(10, value);
+        set(13, value);
     }
 
     /**
      * Getter for <code>public.webauthn_credentials.uv_initialized</code>.
      */
     public Boolean getUvInitialized() {
-        return (Boolean) get(10);
+        return (Boolean) get(13);
     }
 
     /**
      * Setter for <code>public.webauthn_credentials.backup_eligible</code>.
      */
     public void setBackupEligible(Boolean value) {
-        set(11, value);
+        set(14, value);
     }
 
     /**
      * Getter for <code>public.webauthn_credentials.backup_eligible</code>.
      */
     public Boolean getBackupEligible() {
-        return (Boolean) get(11);
+        return (Boolean) get(14);
     }
 
     /**
      * Setter for <code>public.webauthn_credentials.backup_state</code>.
      */
     public void setBackupState(Boolean value) {
-        set(12, value);
+        set(15, value);
     }
 
     /**
      * Getter for <code>public.webauthn_credentials.backup_state</code>.
      */
     public Boolean getBackupState() {
-        return (Boolean) get(12);
+        return (Boolean) get(15);
     }
 
     /**
      * Setter for <code>public.webauthn_credentials.label</code>.
      */
     public void setLabel(String value) {
-        set(13, value);
+        set(16, value);
     }
 
     /**
      * Getter for <code>public.webauthn_credentials.label</code>.
      */
     public String getLabel() {
-        return (String) get(13);
+        return (String) get(16);
     }
 
     /**
      * Setter for <code>public.webauthn_credentials.last_used_at</code>.
      */
     public void setLastUsedAt(OffsetDateTime value) {
-        set(14, value);
+        set(17, value);
     }
 
     /**
      * Getter for <code>public.webauthn_credentials.last_used_at</code>.
      */
     public OffsetDateTime getLastUsedAt() {
-        return (OffsetDateTime) get(14);
+        return (OffsetDateTime) get(17);
+    }
+
+    /**
+     * Setter for <code>public.webauthn_credentials.revoked_reason</code>.
+     */
+    public void setRevokedReason(String value) {
+        set(18, value);
+    }
+
+    /**
+     * Getter for <code>public.webauthn_credentials.revoked_reason</code>.
+     */
+    public String getRevokedReason() {
+        return (String) get(18);
     }
 
     /**
      * Setter for <code>public.webauthn_credentials.created_at</code>.
      */
     public void setCreatedAt(OffsetDateTime value) {
-        set(15, value);
+        set(19, value);
     }
 
     /**
      * Getter for <code>public.webauthn_credentials.created_at</code>.
      */
     public OffsetDateTime getCreatedAt() {
-        return (OffsetDateTime) get(15);
+        return (OffsetDateTime) get(19);
     }
 
     /**
      * Setter for <code>public.webauthn_credentials.updated_at</code>.
      */
     public void setUpdatedAt(OffsetDateTime value) {
-        set(16, value);
+        set(20, value);
     }
 
     /**
      * Getter for <code>public.webauthn_credentials.updated_at</code>.
      */
     public OffsetDateTime getUpdatedAt() {
-        return (OffsetDateTime) get(16);
+        return (OffsetDateTime) get(20);
     }
 
     /**
      * Setter for <code>public.webauthn_credentials.deleted_at</code>.
      */
     public void setDeletedAt(OffsetDateTime value) {
-        set(17, value);
+        set(21, value);
     }
 
     /**
      * Getter for <code>public.webauthn_credentials.deleted_at</code>.
      */
     public OffsetDateTime getDeletedAt() {
-        return (OffsetDateTime) get(17);
+        return (OffsetDateTime) get(21);
     }
 
     /**
      * Setter for <code>public.webauthn_credentials.version</code>.
      */
     public void setVersion(Long value) {
-        set(18, value);
+        set(22, value);
     }
 
     /**
      * Getter for <code>public.webauthn_credentials.version</code>.
      */
     public Long getVersion() {
-        return (Long) get(18);
+        return (Long) get(22);
     }
 
     // -------------------------------------------------------------------------
@@ -312,12 +370,13 @@ public class WebauthnCredentialsRecord extends UpdatableRecordImpl<WebauthnCrede
     /**
      * Create a detached, initialised WebauthnCredentialsRecord
      */
-    public WebauthnCredentialsRecord(UUID id, byte[] credentialId, UUID userId, byte[] publicKeyCose, Long signCount, UUID aaguid, String attestationFormat, byte[] attestationObject, byte[] attestationClientDataJson, String transports, Boolean uvInitialized, Boolean backupEligible, Boolean backupState, String label, OffsetDateTime lastUsedAt, OffsetDateTime createdAt, OffsetDateTime updatedAt, OffsetDateTime deletedAt, Long version) {
+    public WebauthnCredentialsRecord(UUID id, byte[] credentialId, UUID userId, UUID registeredDeviceId, byte[] publicKeyCose, Long signCount, UUID aaguid, String attestationFormat, byte[] attestationObject, byte[] attestationClientDataJson, String transports, String authenticatorAttachment, Boolean discoverable, Boolean uvInitialized, Boolean backupEligible, Boolean backupState, String label, OffsetDateTime lastUsedAt, String revokedReason, OffsetDateTime createdAt, OffsetDateTime updatedAt, OffsetDateTime deletedAt, Long version) {
         super(WebauthnCredentials.WEBAUTHN_CREDENTIALS);
 
         setId(id);
         setCredentialId(credentialId);
         setUserId(userId);
+        setRegisteredDeviceId(registeredDeviceId);
         setPublicKeyCose(publicKeyCose);
         setSignCount(signCount);
         setAaguid(aaguid);
@@ -325,11 +384,14 @@ public class WebauthnCredentialsRecord extends UpdatableRecordImpl<WebauthnCrede
         setAttestationObject(attestationObject);
         setAttestationClientDataJson(attestationClientDataJson);
         setTransports(transports);
+        setAuthenticatorAttachment(authenticatorAttachment);
+        setDiscoverable(discoverable);
         setUvInitialized(uvInitialized);
         setBackupEligible(backupEligible);
         setBackupState(backupState);
         setLabel(label);
         setLastUsedAt(lastUsedAt);
+        setRevokedReason(revokedReason);
         setCreatedAt(createdAt);
         setUpdatedAt(updatedAt);
         setDeletedAt(deletedAt);

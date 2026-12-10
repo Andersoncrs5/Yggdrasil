@@ -7,6 +7,7 @@ package br.com.anderson.chat.shared.persistence.jooq.generated.tables;
 import br.com.anderson.chat.shared.persistence.jooq.generated.Indexes;
 import br.com.anderson.chat.shared.persistence.jooq.generated.Keys;
 import br.com.anderson.chat.shared.persistence.jooq.generated.Public;
+import br.com.anderson.chat.shared.persistence.jooq.generated.tables.Devices.DevicesPath;
 import br.com.anderson.chat.shared.persistence.jooq.generated.tables.Users.UsersPath;
 import br.com.anderson.chat.shared.persistence.jooq.generated.tables.records.WebauthnCredentialsRecord;
 
@@ -78,6 +79,11 @@ public class WebauthnCredentials extends TableImpl<WebauthnCredentialsRecord> {
     public final TableField<WebauthnCredentialsRecord, UUID> USER_ID = createField(DSL.name("user_id"), SQLDataType.UUID.nullable(false), this, "");
 
     /**
+     * The column <code>public.webauthn_credentials.registered_device_id</code>.
+     */
+    public final TableField<WebauthnCredentialsRecord, UUID> REGISTERED_DEVICE_ID = createField(DSL.name("registered_device_id"), SQLDataType.UUID, this, "");
+
+    /**
      * The column <code>public.webauthn_credentials.public_key_cose</code>.
      */
     public final TableField<WebauthnCredentialsRecord, byte[]> PUBLIC_KEY_COSE = createField(DSL.name("public_key_cose"), SQLDataType.BLOB.nullable(false), this, "");
@@ -114,6 +120,17 @@ public class WebauthnCredentials extends TableImpl<WebauthnCredentialsRecord> {
     public final TableField<WebauthnCredentialsRecord, String> TRANSPORTS = createField(DSL.name("transports"), SQLDataType.VARCHAR(128), this, "");
 
     /**
+     * The column
+     * <code>public.webauthn_credentials.authenticator_attachment</code>.
+     */
+    public final TableField<WebauthnCredentialsRecord, String> AUTHENTICATOR_ATTACHMENT = createField(DSL.name("authenticator_attachment"), SQLDataType.VARCHAR(16), this, "");
+
+    /**
+     * The column <code>public.webauthn_credentials.discoverable</code>.
+     */
+    public final TableField<WebauthnCredentialsRecord, Boolean> DISCOVERABLE = createField(DSL.name("discoverable"), SQLDataType.BOOLEAN, this, "");
+
+    /**
      * The column <code>public.webauthn_credentials.uv_initialized</code>.
      */
     public final TableField<WebauthnCredentialsRecord, Boolean> UV_INITIALIZED = createField(DSL.name("uv_initialized"), SQLDataType.BOOLEAN.nullable(false).defaultValue(DSL.field(DSL.raw("false"), SQLDataType.BOOLEAN)), this, "");
@@ -137,6 +154,11 @@ public class WebauthnCredentials extends TableImpl<WebauthnCredentialsRecord> {
      * The column <code>public.webauthn_credentials.last_used_at</code>.
      */
     public final TableField<WebauthnCredentialsRecord, OffsetDateTime> LAST_USED_AT = createField(DSL.name("last_used_at"), SQLDataType.TIMESTAMPWITHTIMEZONE(6), this, "");
+
+    /**
+     * The column <code>public.webauthn_credentials.revoked_reason</code>.
+     */
+    public final TableField<WebauthnCredentialsRecord, String> REVOKED_REASON = createField(DSL.name("revoked_reason"), SQLDataType.VARCHAR(32), this, "");
 
     /**
      * The column <code>public.webauthn_credentials.created_at</code>.
@@ -244,7 +266,19 @@ public class WebauthnCredentials extends TableImpl<WebauthnCredentialsRecord> {
 
     @Override
     public List<ForeignKey<WebauthnCredentialsRecord, ?>> getReferences() {
-        return Arrays.asList(Keys.WEBAUTHN_CREDENTIALS__FK_WEBAUTHN_CREDENTIALS_USER);
+        return Arrays.asList(Keys.WEBAUTHN_CREDENTIALS__FK_WEBAUTHN_CREDENTIALS_DEVICE, Keys.WEBAUTHN_CREDENTIALS__FK_WEBAUTHN_CREDENTIALS_USER);
+    }
+
+    private transient DevicesPath _devices;
+
+    /**
+     * Get the implicit join path to the <code>public.devices</code> table.
+     */
+    public DevicesPath devices() {
+        if (_devices == null)
+            _devices = new DevicesPath(this, Keys.WEBAUTHN_CREDENTIALS__FK_WEBAUTHN_CREDENTIALS_DEVICE, null);
+
+        return _devices;
     }
 
     private transient UsersPath _users;
@@ -262,6 +296,10 @@ public class WebauthnCredentials extends TableImpl<WebauthnCredentialsRecord> {
     @Override
     public List<Check<WebauthnCredentialsRecord>> getChecks() {
         return Arrays.asList(
+            Internal.createCheck(this, DSL.name("ck_webauthn_authenticator_attachment"), "(((authenticator_attachment IS NULL) OR ((authenticator_attachment)::text = ANY ((ARRAY['platform'::character varying, 'cross-platform'::character varying])::text[]))))", true),
+            Internal.createCheck(this, DSL.name("ck_webauthn_backup_consistency"), "(((NOT backup_state) OR backup_eligible))", true),
+            Internal.createCheck(this, DSL.name("ck_webauthn_label_not_blank"), "(((label IS NULL) OR (length(btrim((label)::text)) > 0)))", true),
+            Internal.createCheck(this, DSL.name("ck_webauthn_revoked_reason"), "(((revoked_reason IS NULL) OR ((revoked_reason)::text = ANY ((ARRAY['USER_REMOVED'::character varying, 'ADMIN'::character varying, 'COMPROMISED'::character varying, 'ACCOUNT_DELETED'::character varying])::text[]))))", true),
             Internal.createCheck(this, DSL.name("ck_webauthn_sign_count"), "((sign_count >= 0))", true)
         );
     }

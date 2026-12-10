@@ -11,6 +11,7 @@ import br.com.anderson.chat.shared.persistence.jooq.generated.tables.Messages.Me
 import br.com.anderson.chat.shared.persistence.jooq.generated.tables.RefreshTokens.RefreshTokensPath;
 import br.com.anderson.chat.shared.persistence.jooq.generated.tables.ScheduledMessages.ScheduledMessagesPath;
 import br.com.anderson.chat.shared.persistence.jooq.generated.tables.Users.UsersPath;
+import br.com.anderson.chat.shared.persistence.jooq.generated.tables.WebauthnCredentials.WebauthnCredentialsPath;
 import br.com.anderson.chat.shared.persistence.jooq.generated.tables.records.DevicesRecord;
 
 import java.time.OffsetDateTime;
@@ -261,6 +262,19 @@ public class Devices extends TableImpl<DevicesRecord> {
             _scheduledMessages = new ScheduledMessagesPath(this, null, Keys.SCHEDULED_MESSAGES__FK_SCHEDULED_MESSAGES_DEVICE.getInverseKey());
 
         return _scheduledMessages;
+    }
+
+    private transient WebauthnCredentialsPath _webauthnCredentials;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>public.webauthn_credentials</code> table
+     */
+    public WebauthnCredentialsPath webauthnCredentials() {
+        if (_webauthnCredentials == null)
+            _webauthnCredentials = new WebauthnCredentialsPath(this, null, Keys.WEBAUTHN_CREDENTIALS__FK_WEBAUTHN_CREDENTIALS_DEVICE.getInverseKey());
+
+        return _webauthnCredentials;
     }
 
     @Override

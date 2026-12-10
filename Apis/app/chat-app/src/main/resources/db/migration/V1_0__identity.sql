@@ -94,20 +94,24 @@ CREATE INDEX        ix_refresh_tokens_device ON refresh_tokens (device_id);
 
 CREATE TABLE webauthn_credentials (
     id                            uuid          NOT NULL,
-    credential_id                 bytea         NOT NULL,   -- id gerado pelo autenticador (busca no login)
+    credential_id                 bytea         NOT NULL,
     user_id                       uuid          NOT NULL,
+    registered_device_id          uuid,
     public_key_cose               bytea         NOT NULL,
     sign_count                    bigint        NOT NULL DEFAULT 0,
     aaguid                        uuid,
     attestation_format            varchar(32),
     attestation_object            bytea,
     attestation_client_data_json  bytea,
-    transports                    varchar(128),        -- ex.: 'internal,hybrid'
+    transports                    varchar(128),
+    authenticator_attachment      varchar(16),
+    discoverable                  boolean,
     uv_initialized                boolean       NOT NULL DEFAULT false,
     backup_eligible               boolean       NOT NULL DEFAULT false,
     backup_state                  boolean       NOT NULL DEFAULT false,
-    label                         varchar(64),         -- "iPhone do Anderson"
+    label                         varchar(64),
     last_used_at                  timestamptz,
+    revoked_reason                varchar(32),
     created_at                    timestamptz   NOT NULL DEFAULT now(),
     updated_at                    timestamptz   NOT NULL DEFAULT now(),
     deleted_at                    timestamptz,
@@ -115,8 +119,19 @@ CREATE TABLE webauthn_credentials (
 
     CONSTRAINT pk_webauthn_credentials PRIMARY KEY (id),
     CONSTRAINT uq_webauthn_credentials_credential_id UNIQUE (credential_id),
-    CONSTRAINT fk_webauthn_credentials_user FOREIGN KEY (user_id) REFERENCES users (id),
-    CONSTRAINT ck_webauthn_sign_count CHECK (sign_count >= 0)
+    CONSTRAINT fk_webauthn_credentials_user   FOREIGN KEY (user_id)              REFERENCES users (id),
+    CONSTRAINT fk_webauthn_credentials_device FOREIGN KEY (registered_device_id) REFERENCES devices (id),
+    CONSTRAINT ck_webauthn_sign_count CHECK (sign_count >= 0),
+    CONSTRAINT ck_webauthn_backup_consistency CHECK (NOT backup_state OR backup_eligible),
+    CONSTRAINT ck_webauthn_authenticator_attachment CHECK (
+        authenticator_attachment IS NULL OR
+        authenticator_attachment IN ('platform', 'cross-platform')
+    ),
+    CONSTRAINT ck_webauthn_revoked_reason CHECK (
+        revoked_reason IS NULL OR
+        revoked_reason IN ('USER_REMOVED', 'ADMIN', 'COMPROMISED', 'ACCOUNT_DELETED')
+    ),
+    CONSTRAINT ck_webauthn_label_not_blank CHECK (label IS NULL OR length(btrim(label)) > 0)
 );
 
 CREATE INDEX ix_webauthn_credentials_user ON webauthn_credentials (user_id);

@@ -1,8 +1,11 @@
 package br.com.anderson.chat.modules.identity.domain.entity;
 
+import br.com.anderson.chat.modules.identity.domain.enums.AuthenticatorAttachmentEnum;
 import br.com.anderson.chat.modules.identity.domain.enums.AuthenticatorTransportEnum;
+import br.com.anderson.chat.modules.identity.domain.enums.WebauthnRevokedReasonEnum;
 import br.com.anderson.chat.shared.bases.entity.BaseEntity;
 import br.com.anderson.chat.shared.result.Result;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.experimental.SuperBuilder;
 import org.jspecify.annotations.Nullable;
@@ -41,6 +44,9 @@ public class WebauthnCredentialEntity extends BaseEntity {
             byte @Nullable [] attestationObject,
             byte @Nullable [] attestationClientDataJson,
             Set<AuthenticatorTransportEnum> transports,
+            @Nullable AuthenticatorAttachmentEnum authenticatorAttachment,
+            @Nullable Boolean discoverable,
+            @Nullable UUID registeredDeviceId,
             boolean userVerified,
             boolean backupEligible,
             boolean backupState) {
@@ -52,8 +58,8 @@ public class WebauthnCredentialEntity extends BaseEntity {
         }
     }
 
-
     private UUID userId;
+    private @Nullable UUID registeredDeviceId;
     private byte[] credentialId;
     private byte[] publicKeyCose;
     private long signCount;
@@ -61,12 +67,16 @@ public class WebauthnCredentialEntity extends BaseEntity {
     private @Nullable String attestationFormat;
     private byte @Nullable [] attestationObject;
     private byte @Nullable [] attestationClientDataJson;
-    private Set<AuthenticatorTransportEnum> transports;
+    @Builder.Default
+    private Set<AuthenticatorTransportEnum> transports = EnumSet.noneOf(AuthenticatorTransportEnum.class);
+    private @Nullable AuthenticatorAttachmentEnum authenticatorAttachment;
+    private @Nullable Boolean discoverable;
     private boolean uvInitialized;
     private boolean backupEligible;
     private boolean backupState;
     private @Nullable String label;
     private @Nullable OffsetDateTime lastUsedAt;
+    private @Nullable WebauthnRevokedReasonEnum revokedReason;
 
     public static Result<WebauthnCredentialEntity> register(UUID id,
                                                             UUID userId,
@@ -87,7 +97,10 @@ public class WebauthnCredentialEntity extends BaseEntity {
             throw new IllegalArgumentException("publicKeyCose cannot be empty");
         }
         if (data.signCount() < 0) {
-            throw new IllegalArgumentException("signCount must be >= 0"); // ck_webauthn_sign_count
+            throw new IllegalArgumentException("signCount must be >= 0");
+        }
+        if (data.backupState() && !data.backupEligible()) {
+            throw new IllegalArgumentException("backupState requires backupEligible");
         }
         String format = data.attestationFormat();
         if (format != null && format.length() > ATTESTATION_FORMAT_MAX_LENGTH) {
@@ -105,6 +118,7 @@ public class WebauthnCredentialEntity extends BaseEntity {
                 .createdAt(now)
                 .updatedAt(now)
                 .userId(userId)
+                .registeredDeviceId(data.registeredDeviceId())
                 .credentialId(data.credentialId().clone())
                 .publicKeyCose(data.publicKeyCose().clone())
                 .signCount(data.signCount())
@@ -113,6 +127,8 @@ public class WebauthnCredentialEntity extends BaseEntity {
                 .attestationObject(copy(data.attestationObject()))
                 .attestationClientDataJson(copy(data.attestationClientDataJson()))
                 .transports(copyTransports(data.transports()))
+                .authenticatorAttachment(data.authenticatorAttachment())
+                .discoverable(data.discoverable())
                 .uvInitialized(data.userVerified())
                 .backupEligible(data.backupEligible())
                 .backupState(data.backupState())
@@ -144,6 +160,9 @@ public class WebauthnCredentialEntity extends BaseEntity {
         }
         if (receivedBackupEligible != backupEligible) {
             return Result.unauthorized("Passkey backup eligibility changed");
+        }
+        if (receivedBackupState && !receivedBackupEligible) {
+            return Result.unauthorized("Passkey backup flags are inconsistent");
         }
 
         SignCountStatus status = evaluateSignCount(receivedSignCount);
@@ -180,11 +199,13 @@ public class WebauthnCredentialEntity extends BaseEntity {
         return Result.ok();
     }
 
-    public void remove(OffsetDateTime now) {
+    public void remove(WebauthnRevokedReasonEnum reason, OffsetDateTime now) {
+        Objects.requireNonNull(reason, "reason");
         Objects.requireNonNull(now, "now");
         if (isDeleted()) {
             return;
         }
+        this.revokedReason = reason;
         softDelete(now);
     }
 
@@ -196,8 +217,20 @@ public class WebauthnCredentialEntity extends BaseEntity {
         return userId.equals(otherUserId);
     }
 
+    public boolean wasRegisteredOn(UUID deviceId) {
+        return deviceId.equals(registeredDeviceId);
+    }
+
     public boolean isSynced() {
         return backupEligible && backupState;
+    }
+
+    public boolean isDiscoverable() {
+        return Boolean.TRUE.equals(discoverable);
+    }
+
+    public boolean isPlatformAuthenticator() {
+        return authenticatorAttachment == AuthenticatorAttachmentEnum.PLATFORM;
     }
 
     public boolean hasKnownAaguid() {
