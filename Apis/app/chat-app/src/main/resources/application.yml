@@ -77,7 +77,7 @@ chat:
     bootstrap:
       super-admin:
         email: ${CHAT_BOOTSTRAP_SUPER_ADMIN_EMAIL:}
-        phone-number: ${CHAT_BOOTSTRAP_SUPER_ADMIN_PHONE_NUMBER:40028922}
+        phone-number: ${CHAT_BOOTSTRAP_SUPER_ADMIN_PHONE_NUMBER:}
         display-name: ${CHAT_BOOTSTRAP_SUPER_ADMIN_NAME:Super Admin}
     access-token:
       issuer: yggdrasil
