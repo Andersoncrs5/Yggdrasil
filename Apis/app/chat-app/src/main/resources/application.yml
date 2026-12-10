@@ -74,6 +74,8 @@ logging:
 
 chat:
   identity:
+    permission-cache:
+      ttl: 1h
     bootstrap:
       super-admin:
         email: ${CHAT_BOOTSTRAP_SUPER_ADMIN_EMAIL:}

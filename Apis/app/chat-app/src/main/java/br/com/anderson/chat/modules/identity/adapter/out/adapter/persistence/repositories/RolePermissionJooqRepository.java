@@ -67,6 +67,24 @@ public class RolePermissionJooqRepository
     }
 
     @Override
+    public List<String> findEffectivePermissionCodesByRoleCode(String roleCode) {
+        Objects.requireNonNull(roleCode, "roleCode");
+        String role = roleCode.strip().toUpperCase(Locale.ROOT);
+        return dsl.select(ROLE_PERMISSIONS.PERMISSION_CODE)
+                .from(ROLE_PERMISSIONS)
+                .join(ROLES).on(ROLES.CODE.eq(ROLE_PERMISSIONS.ROLE_CODE))
+                .join(PERMISSIONS).on(PERMISSIONS.CODE.eq(ROLE_PERMISSIONS.PERMISSION_CODE))
+                .where(ROLE_PERMISSIONS.ROLE_CODE.eq(role))
+                .and(ROLE_PERMISSIONS.DELETED_AT.isNull())
+                .and(ROLES.IS_ACTIVE.isTrue())
+                .and(ROLES.DELETED_AT.isNull())
+                .and(PERMISSIONS.IS_ACTIVE.isTrue())
+                .and(PERMISSIONS.DELETED_AT.isNull())
+                .orderBy(ROLE_PERMISSIONS.PERMISSION_CODE.asc())
+                .fetch(ROLE_PERMISSIONS.PERMISSION_CODE);
+    }
+
+    @Override
     public Optional<RolePermissionEntity> findActive(String roleCode, String permissionCode) {
         Condition pair = pair(roleCode, permissionCode);
         if (pair == null) {

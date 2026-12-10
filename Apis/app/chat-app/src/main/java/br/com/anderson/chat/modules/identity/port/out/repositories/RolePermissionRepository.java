@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Optional;
 
 public interface RolePermissionRepository extends GenericRepository<RolePermissionEntity, RolePermissionFilterDTO> {
+    List<String> findEffectivePermissionCodesByRoleCode(String roleCode);
 
     Optional<RolePermissionEntity> findActive(String roleCode, String permissionCode);
 
