@@ -1,6 +1,7 @@
 package br.com.anderson.chat.modules.identity.application.bootstrap;
 
 import br.com.anderson.chat.modules.identity.application.commands.bootstrap.EnsureSuperAdminCommand;
+import br.com.anderson.chat.modules.identity.application.services.webauthn.PasskeyEnrollmentCodes;
 import br.com.anderson.chat.modules.identity.domain.entity.RoleEntity;
 import br.com.anderson.chat.modules.identity.domain.entity.UserEntity;
 import br.com.anderson.chat.modules.identity.domain.entity.UserRoleEntity;
@@ -8,6 +9,7 @@ import br.com.anderson.chat.modules.identity.port.in.bootstrap.EnsureSuperAdminB
 import br.com.anderson.chat.modules.identity.port.out.repositories.RoleRepository;
 import br.com.anderson.chat.modules.identity.port.out.repositories.UserRepository;
 import br.com.anderson.chat.modules.identity.port.out.repositories.UserRoleRepository;
+import br.com.anderson.chat.modules.identity.port.out.repositories.WebauthnCredentialRepository;
 import br.com.anderson.chat.shared.persistence.tx.ResultTransaction;
 import br.com.anderson.chat.shared.result.Result;
 import lombok.RequiredArgsConstructor;
@@ -30,6 +32,8 @@ public class EnsureSuperAdminBootstrapService implements EnsureSuperAdminBootstr
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final UserRoleRepository userRoleRepository;
+    private final WebauthnCredentialRepository credentialRepository;
+    private final PasskeyEnrollmentCodes enrollmentCodes;
     private final Clock clock;
 
     @Override
@@ -55,16 +59,20 @@ public class EnsureSuperAdminBootstrapService implements EnsureSuperAdminBootstr
             return Result.conflict("Super admin user " + superAdmin.getId() + " cannot login");
         }
 
-        if (userRoleRepository.existsActive(superAdmin.getId(), SUPER_ADMIN)) {
-            return Result.ok(superAdmin.getId());
+        if (!userRoleRepository.existsActive(superAdmin.getId(), SUPER_ADMIN)) {
+            Result<UserRoleEntity> grant = UserRoleEntity.grant(UUID.randomUUID(), superAdmin, role.get(), null, now);
+            if (grant.isFailure()) {
+                return Result.failure(grant);
+            }
+            userRoleRepository.insert(grant.requireData());
+            log.warn("Role {} granted to user {} by bootstrap", SUPER_ADMIN, superAdmin.getId());
         }
 
-        Result<UserRoleEntity> grant = UserRoleEntity.grant(UUID.randomUUID(), superAdmin, role.get(), null, now);
-        if (grant.isFailure()) {
-            return Result.failure(grant);
+        if (credentialRepository.countActiveByUserId(superAdmin.getId()) == 0) {
+            String code = enrollmentCodes.issue(superAdmin.getId());
+            log.warn("Super admin {} has no passkey. One-time enrollment code (valid for {} minutes): {}",
+                    superAdmin.getId(), PasskeyEnrollmentCodes.TTL.toMinutes(), code);
         }
-        userRoleRepository.insert(grant.requireData());
-        log.warn("Role {} granted to user {} by bootstrap", SUPER_ADMIN, superAdmin.getId());
 
         return Result.ok(superAdmin.getId());
     }

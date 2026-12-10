@@ -11,12 +11,14 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import br.com.anderson.chat.modules.identity.application.commands.bootstrap.EnsureSuperAdminCommand;
+import br.com.anderson.chat.modules.identity.application.services.webauthn.PasskeyEnrollmentCodes;
 import br.com.anderson.chat.modules.identity.domain.entity.RoleEntity;
 import br.com.anderson.chat.modules.identity.domain.entity.UserEntity;
 import br.com.anderson.chat.modules.identity.domain.entity.UserRoleEntity;
 import br.com.anderson.chat.modules.identity.port.out.repositories.RoleRepository;
 import br.com.anderson.chat.modules.identity.port.out.repositories.UserRepository;
 import br.com.anderson.chat.modules.identity.port.out.repositories.UserRoleRepository;
+import br.com.anderson.chat.modules.identity.port.out.repositories.WebauthnCredentialRepository;
 import br.com.anderson.chat.shared.persistence.tx.ResultTransaction;
 import br.com.anderson.chat.shared.result.Result;
 import org.junit.jupiter.api.BeforeEach;
@@ -53,6 +55,10 @@ class EnsureSuperAdminBootstrapServiceTest {
     private RoleRepository roleRepository;
     @Mock
     private UserRoleRepository userRoleRepository;
+    @Mock
+    private WebauthnCredentialRepository credentialRepository;
+    @Mock
+    private PasskeyEnrollmentCodes enrollmentCodes;
     @Captor
     private ArgumentCaptor<UserEntity> userCaptor;
     @Captor
@@ -64,7 +70,8 @@ class EnsureSuperAdminBootstrapServiceTest {
     @BeforeEach
     void setUp() {
         clock = spy(Clock.fixed(NOW.toInstant(), ZoneOffset.UTC));
-        service = new EnsureSuperAdminBootstrapService(userRepository, roleRepository, userRoleRepository, clock);
+        service = new EnsureSuperAdminBootstrapService(
+                userRepository, roleRepository, userRoleRepository, credentialRepository, enrollmentCodes, clock);
     }
 
     private static RoleEntity superAdminRole() {
@@ -103,7 +110,7 @@ class EnsureSuperAdminBootstrapServiceTest {
 
             assertThat(result.isFailure()).isTrue();
             assertThat(result.getStatus()).isEqualTo(404);
-            verifyNoInteractions(userRepository, userRoleRepository);
+            verifyNoInteractions(userRepository, userRoleRepository, credentialRepository, enrollmentCodes);
         }
     }
 
@@ -188,7 +195,7 @@ class EnsureSuperAdminBootstrapServiceTest {
 
             assertThat(result.isFailure()).isTrue();
             assertThat(result.getStatus()).isEqualTo(409);
-            verifyNoInteractions(userRoleRepository);
+            verifyNoInteractions(userRoleRepository, credentialRepository, enrollmentCodes);
             verify(userRepository, never()).insert(any());
         }
     }
@@ -258,7 +265,56 @@ class EnsureSuperAdminBootstrapServiceTest {
             assertThat(result.isFailure()).isTrue();
             assertThat(result.getStatus()).isNotEqualTo(404).isNotEqualTo(409);
             verify(userRepository, never()).insert(any());
-            verifyNoInteractions(userRoleRepository);
+            verifyNoInteractions(userRoleRepository, credentialRepository, enrollmentCodes);
+        }
+    }
+
+    @Nested
+    class PasskeyEnrollment {
+
+        @BeforeEach
+        void stub() {
+            stubRole();
+            when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(existingUser()));
+        }
+
+        @Test
+        void issuesAOneTimeEnrollmentCodeWhenTheSuperAdminHasNoPasskey() {
+            when(userRoleRepository.existsActive(EXISTING_USER_ID, SUPER_ADMIN)).thenReturn(true);
+            when(credentialRepository.countActiveByUserId(EXISTING_USER_ID)).thenReturn(0L);
+            when(enrollmentCodes.issue(EXISTING_USER_ID)).thenReturn(EXISTING_USER_ID + ".secret");
+
+            Result<UUID> result = service.bootstrap(command(Optional.empty()));
+
+            assertThat(result.requireData()).isEqualTo(EXISTING_USER_ID);
+            verify(enrollmentCodes).issue(EXISTING_USER_ID);
+            verifyNoMoreInteractions(enrollmentCodes);
+        }
+
+        @Test
+        void doesNotIssueACodeWhenAPasskeyAlreadyExists() {
+            when(userRoleRepository.existsActive(EXISTING_USER_ID, SUPER_ADMIN)).thenReturn(true);
+            when(credentialRepository.countActiveByUserId(EXISTING_USER_ID)).thenReturn(1L);
+
+            Result<UUID> result = service.bootstrap(command(Optional.empty()));
+
+            assertThat(result.requireData()).isEqualTo(EXISTING_USER_ID);
+            verifyNoInteractions(enrollmentCodes);
+        }
+
+        @Test
+        void grantsTheRoleBeforeCheckingPasskeysAndIssuingTheCode() {
+            when(userRoleRepository.existsActive(EXISTING_USER_ID, SUPER_ADMIN)).thenReturn(false);
+            when(credentialRepository.countActiveByUserId(EXISTING_USER_ID)).thenReturn(0L);
+            when(enrollmentCodes.issue(EXISTING_USER_ID)).thenReturn(EXISTING_USER_ID + ".secret");
+
+            service.bootstrap(command(Optional.empty()));
+
+            InOrder order = inOrder(userRoleRepository, credentialRepository, enrollmentCodes);
+            order.verify(userRoleRepository).existsActive(EXISTING_USER_ID, SUPER_ADMIN);
+            order.verify(userRoleRepository).insert(any(UserRoleEntity.class));
+            order.verify(credentialRepository).countActiveByUserId(EXISTING_USER_ID);
+            order.verify(enrollmentCodes).issue(EXISTING_USER_ID);
         }
     }
 
