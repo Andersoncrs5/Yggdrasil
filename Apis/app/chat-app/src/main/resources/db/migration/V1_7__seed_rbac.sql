@@ -5,6 +5,8 @@ INSERT INTO roles (code, name, description, display_order, is_system) VALUES
     ('SUPER_ADMIN', 'Super administrador', 'Controle total do sistema, incluindo papéis e permissões', 3, true);
 
 INSERT INTO permissions (code, name, resource, action, description, display_order, is_system) VALUES
+    ('passkey:read:any', 'Ver passkeys',     'passkey', 'read:any', 'Consultar passkeys de qualquer usuário', 80, true),
+    ('passkey:revoke',   'Revogar passkeys', 'passkey', 'revoke',   'Revogar passkeys de qualquer usuário',   81, true),
     ('user:read:any',           'Ver qualquer usuário',      'user',         'read:any',   'Ver dados de qualquer usuário',                10, true),
     ('user:suspend',            'Suspender usuário',         'user',         'suspend',    'Suspender usuários',                           11, true),
     ('user:ban',                'Banir usuário',             'user',         'ban',        'Banir usuários',                               12, true),
@@ -20,12 +22,15 @@ INSERT INTO permissions (code, name, resource, action, description, display_orde
     ('system:all',              'Acesso total',              'system',       'all',        'Curinga: libera qualquer permissão do sistema', 99, true);
 
 INSERT INTO role_permissions (role_code, permission_code) VALUES
+
     ('MODERATOR', 'user:read:any'),
     ('MODERATOR', 'user:suspend'),
     ('MODERATOR', 'message:delete:any'),
     ('MODERATOR', 'report:read'),
     ('MODERATOR', 'report:review'),
     ('MODERATOR', 'moderation:action'),
+    ('ADMIN', 'passkey:read:any'),
+    ('ADMIN', 'passkey:revoke'),
     ('ADMIN',     'user:read:any'),
     ('ADMIN',     'user:suspend'),
     ('ADMIN',     'user:ban'),
