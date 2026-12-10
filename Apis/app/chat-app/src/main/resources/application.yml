@@ -74,6 +74,14 @@ logging:
 
 chat:
   identity:
+    webauthn:
+      rp-id: ${WEBAUTHN_RP_ID:localhost}
+      rp-name: ${WEBAUTHN_RP_NAME:Yggdrasil}
+      allowed-origins: ${WEBAUTHN_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173}
+      ceremony-ttl: 5m
+      timeout: 60s
+      max-passkeys-per-user: 10
+      user-verification-required: false
     permission-cache:
       ttl: 1h
     bootstrap:
