@@ -10,6 +10,8 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -25,6 +27,7 @@ public class GlobalExceptionHandler {
 
     private final Map<String, String> constraintMessages;
     private final ObjectProvider<Tracer> tracer;
+
 
     public GlobalExceptionHandler(List<ConstraintMessages> providers, ObjectProvider<Tracer> tracer) {
         Map<String, String> merged = new HashMap<>();
@@ -44,6 +47,19 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ResponseHTTP<Void>> handleDataIntegrity(DataIntegrityViolationException e) {
         Result<Void> result = DatabaseConstraintHandler.handle(e, constraintMessages);
         return toResponse(result);
+    }
+
+
+    @ExceptionHandler(AuthenticationCredentialsNotFoundException.class)
+    public ResponseEntity<ResponseHTTP<Void>> handleUnauthenticated(AuthenticationCredentialsNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(ResponseHTTP.error(ex.getMessage(), currentTraceId(), Map.of()));
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ResponseHTTP<Void>> handleForbidden(AccessDeniedException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(ResponseHTTP.error(ex.getMessage(), currentTraceId(), Map.of()));
     }
 
     private ResponseEntity<ResponseHTTP<Void>> toResponse(Result<?> result) {
